@@ -496,6 +496,7 @@
                                     class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                     Cadastrar biometria neste aparelho
                                 </button>
+                                <p id="bio-status-player" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria cadastrada neste aparelho</p>
                                 <p class="text-[11px] text-theme-dim text-center">Depois do primeiro cadastro, é só digitar o celular e entrar. Ou use a biometria.</p>
                             </div>
 
@@ -526,6 +527,7 @@
                                     <button id="btn-admin-biometric-register" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                         Cadastrar biometria do Admin neste aparelho
                                     </button>
+                                    <p id="bio-status-admin" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria do Admin cadastrada neste aparelho</p>
                                     <p class="text-[11px] text-theme-dim text-center">Padrão: login <strong>admin</strong> / senha <strong>cacheta123</strong><br></p>
                                 </div>
                             </div>
@@ -1718,6 +1720,22 @@
         }
 
 
+
+        // Trocar senha do admin - estava sem handler, por isso o Salvar não funcionava
+        function handleAdminPassChange(event){
+            if(event) event.preventDefault();
+            const cur = document.getElementById('admin-pass-current').value;
+            const nw = document.getElementById('admin-pass-new').value;
+            const cf = document.getElementById('admin-pass-confirm').value;
+            if(cur !== getAdminPassword()){ showToast('Senha atual incorreta. A senha atual é a que você usou para entrar como admin.', 'error'); return; }
+            if(!nw || nw.length < 4){ showToast('A nova senha precisa ter no mínimo 4 caracteres.', 'error'); return; }
+            if(nw !== cf){ showToast('A nova senha e a confirmação não são iguais.', 'error'); return; }
+            localStorage.setItem(KEYS.ADMIN_PASS, nw);
+            document.getElementById('admin-pass-current').value = '';
+            document.getElementById('admin-pass-new').value = '';
+            document.getElementById('admin-pass-confirm').value = '';
+            showToast('Senha do administrador alterada! Da próxima vez entre com a nova senha.', 'success');
+        }
         // ===== ADMINISTRADOR SEPARADO (não é jogador) =====
         function getAdminLogin(){ return localStorage.getItem(KEYS.ADMIN_LOGIN) || 'admin'; }
         function setAdminLogin(v){ localStorage.setItem(KEYS.ADMIN_LOGIN, v); }
@@ -1747,6 +1765,7 @@
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
                 const cred = await navigator.credentials.create({ publicKey:{ challenge, rp:{name:'Cacheta Online'}, user:{id: new TextEncoder().encode('admin'), name:'admin', displayName:'Administrador'}, pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}], authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required'}, timeout:60000 } });
                 localStorage.setItem('cacheta_vip_v6_admin_biometric', cred.id);
+                updateBiometricStatus();
                 showToast('Biometria do Admin cadastrada neste aparelho!', 'success');
             }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
         }
@@ -1764,6 +1783,15 @@
             renderLobby();
             // Abre direto o painel de jogadores
             setTimeout(()=>{ if(typeof openModal==='function') openModal('modal-admin'); renderAdminModal(); }, 300);
+        }
+
+        // Mostra "Biometria cadastrada" e não deixa o aviso sumir
+        function updateBiometricStatus(){
+            const digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
+            const pEl = document.getElementById('bio-status-player');
+            if(pEl) pEl.classList.toggle('hidden', !(digits && localStorage.getItem(biometricKeyFor(digits))));
+            const aEl = document.getElementById('bio-status-admin');
+            if(aEl) aEl.classList.toggle('hidden', !localStorage.getItem('cacheta_vip_v6_admin_biometric'));
         }
         // ===== BIOMETRIA (WebAuthn) =====
         function biometricKeyFor(phoneDigits){ return KEYS.BIOMETRIC + phoneDigits; }
@@ -1784,6 +1812,7 @@
                     }
                 });
                 localStorage.setItem(biometricKeyFor(digits), cred.id);
+                updateBiometricStatus();
                 localStorage.setItem(KEYS.CURRENT_USER, 'usr_'+digits);
                 showToast('Biometria cadastrada neste aparelho!', 'success');
             }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
@@ -3507,15 +3536,16 @@
 
         function bindAllEvents() {
             document.getElementById('btn-toggle-admin-login')?.addEventListener('click', () => {
-                document.getElementById('admin-login-box')?.classList.toggle('hidden');
+                document.getElementById('admin-login-box')?.classList.toggle('hidden'); updateBiometricStatus();
             });
             document.getElementById('btn-admin-login')?.addEventListener('click', handleAdminLogin);
+            document.getElementById('admin-pass-form')?.addEventListener('submit', handleAdminPassChange);
             document.getElementById('btn-admin-biometric-login')?.addEventListener('click', loginAdminBiometric);
             document.getElementById('btn-admin-biometric-register')?.addEventListener('click', registerAdminBiometric);
             document.getElementById('btn-biometric-register')?.addEventListener('click', registerBiometric);
             document.getElementById('btn-biometric-login')?.addEventListener('click', loginBiometric);
             // Ao digitar celular já cadastrado, esconde nome/data e mostra "só celular"
-            document.getElementById('auth-phone')?.addEventListener('input', () => {
+            document.getElementById('auth-phone')?.addEventListener('input', () => { updateBiometricStatus();
                 const d = normalizeDigits(document.getElementById('auth-phone').value);
                 const found = d.length >= 10 ? loadPlayers().find(p => normalizeDigits(p.phone) === d) : null;
                 const nameField = document.getElementById('auth-name');
