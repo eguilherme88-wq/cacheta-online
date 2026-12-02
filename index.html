@@ -490,11 +490,11 @@
                             <div class="space-y-2 pt-1">
                                 <button id="btn-biometric-login" data-bio-mobile="1" type="button"
                                     class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
-                                    <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar com Biometria
+                                    <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar só com Biometria - sem digitar celular
                                 </button>
                                 <button id="btn-biometric-register" data-bio-mobile="1" type="button"
                                     class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
-                                    Cadastrar biometria neste aparelho
+                                    Cadastrar biometria neste aparelho (só 1ª vez precisa do celular)
                                 </button>
                                 <p id="bio-status-player" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria cadastrada neste aparelho</p>
                                 <p class="text-[11px] text-theme-dim text-center">Depois do primeiro cadastro, é só digitar o celular e entrar. Ou use a biometria.</p>
@@ -522,7 +522,7 @@
                                         Entrar como Administrador
                                     </button>
                                     <button id="btn-admin-biometric-login" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
-                                        <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar com Biometria do Admin
+                                        <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar só com Biometria - sem digitar celular do Admin
                                     </button>
                                     <button id="btn-admin-biometric-register" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                         Cadastrar biometria do Admin neste aparelho
@@ -1787,18 +1787,32 @@
 
         // Mostra "Biometria cadastrada" e não deixa o aviso sumir
         function updateBiometricStatus(){
-            const digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
+            const map = getBioMap();
             const pEl = document.getElementById('bio-status-player');
-            if(pEl) pEl.classList.toggle('hidden', !(digits && localStorage.getItem(biometricKeyFor(digits))));
+            if(pEl) pEl.classList.toggle('hidden', !(Object.keys(map).length));
             const aEl = document.getElementById('bio-status-admin');
             if(aEl) aEl.classList.toggle('hidden', !localStorage.getItem('cacheta_vip_v6_admin_biometric'));
+        }
+
+        // Mapa biometria -> celular: para entrar SEM digitar o celular
+        function getBioMap(){ try{ return JSON.parse(localStorage.getItem('cacheta_vip_v6_biometric_map') || '{}'); }catch(e){ return {}; } }
+        function saveBioMap(m){ localStorage.setItem('cacheta_vip_v6_biometric_map', JSON.stringify(m)); }
+        function b64ToBytes(id){ const s = id.replace(/-/g,'+').replace(/_/g,'/'); const pad = s.length % 4; const full = s + ('='.repeat(pad ? 4-pad : 0)); return Uint8Array.from(atob(full), c=>c.charCodeAt(0)); }
+        function bytesToB64(bytes){ let bin=''; bytes.forEach(b=>bin+=String.fromCharCode(b)); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+        // Migra cadastros antigos (biometric_<celular> = credId) para o mapa
+        function migrateBioMap(){
+            const map = getBioMap(); let changed=false;
+            for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith(KEYS.BIOMETRIC)){ const digits=k.replace(KEYS.BIOMETRIC,''); const credId=localStorage.getItem(k); if(credId && digits && !map[credId]){ map[credId]=digits; changed=true; } } }
+            if(changed) saveBioMap(map);
+            return map;
         }
         // ===== BIOMETRIA (WebAuthn) =====
         function biometricKeyFor(phoneDigits){ return KEYS.BIOMETRIC + phoneDigits; }
         async function registerBiometric(){
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
-            const digits = normalizeDigits(document.getElementById('auth-phone').value);
-            if(digits.length < 10){ showToast('Digite seu celular antes de cadastrar a biometria.', 'error'); return; }
+            let digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
+            if(digits.length < 10 && state.currentUser && state.currentUser.phone) digits = normalizeDigits(state.currentUser.phone);
+            if(digits.length < 10){ showToast('Digite seu celular UMA VEZ para vincular a biometria. Depois disso, entra só com a digital, sem digitar nada.', 'error'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho/navegador não suporta biometria.', 'error'); return; }
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
@@ -1812,6 +1826,7 @@
                     }
                 });
                 localStorage.setItem(biometricKeyFor(digits), cred.id);
+                const _map = getBioMap(); _map[cred.id] = digits; saveBioMap(_map);
                 updateBiometricStatus();
                 localStorage.setItem(KEYS.CURRENT_USER, 'usr_'+digits);
                 showToast('Biometria cadastrada neste aparelho!', 'success');
@@ -1819,24 +1834,22 @@
         }
         async function loginBiometric(){
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
-            const digits = normalizeDigits(document.getElementById('auth-phone').value);
-            if(digits.length < 10){ showToast('Digite seu celular para entrar com biometria.', 'error'); return; }
-            const savedId = localStorage.getItem(biometricKeyFor(digits));
-            if(!savedId){ showToast('Biometria ainda não cadastrada neste aparelho. Clique em Cadastrar biometria.', 'error'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
+            const map = migrateBioMap();
+            const credIds = Object.keys(map);
+            if(!credIds.length){ showToast('Biometria ainda não cadastrada neste aparelho. Cadastre primeiro.', 'error'); return; }
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                await navigator.credentials.get({
-                    publicKey: { challenge, allowCredentials:[{id: Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0)), type:'public-key'}], userVerification:'required', timeout:60000 }
+                // SEM digitar celular: o aparelho mostra as digitais cadastradas e descobre quem é
+                const assertion = await navigator.credentials.get({
+                    publicKey: { challenge, allowCredentials: credIds.map(id=>({id: b64ToBytes(id), type:'public-key'})), userVerification:'required', timeout:60000 }
                 });
-                // Biometria OK -> entra só com o celular
+                const usedId = bytesToB64(new Uint8Array(assertion.rawId));
+                const digits = map[usedId] || map[Object.keys(map).find(k=>k===usedId)] || '';
+                if(!digits){ showToast('Biometria OK, mas não achei o cadastro ligado a ela.', 'error'); return; }
                 const players = loadPlayers();
                 let player = players.find(p => normalizeDigits(p.phone) === digits);
-                if(!player){
-                    // Tenta buscar no Firestore via lista local já sincronizada? Se não achar, pede cadastro completo
-                    showToast('Biometria OK, mas cadastro não encontrado neste aparelho. Complete o cadastro.', 'info');
-                    return;
-                }
+                if(!player){ showToast('Biometria OK, mas cadastro não encontrado neste aparelho. Complete o cadastro.', 'info'); return; }
                 if(player.active === false){ showToast('Acesso bloqueado pelo Administrador.', 'error'); return; }
                 state.currentUser = player;
                 localStorage.setItem(KEYS.CURRENT_USER, player.id);
