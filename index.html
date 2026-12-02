@@ -1246,7 +1246,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1274,6 +1274,14 @@
                         atualizadoEm: serverTimestamp()
                     }, { merge:true });
                 }catch(e){ console.warn('Nao salvou no Firestore:', e); }
+            },
+            async salvarSenhaAdmin(pass){
+                if(!db) return false;
+                try{ await setDoc(doc(db,'config','admin'), { senhaAdmin: pass, atualizadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou senha admin:', e); return false; }
+            },
+            async lerSenhaAdmin(){
+                if(!db) return null;
+                try{ const s = await getDoc(doc(db,'config','admin')); return s.exists() ? (s.data().senhaAdmin || null) : null; }catch(e){ console.warn('Nao leu senha admin:', e); return null; }
             }
         };
     </script>
@@ -1369,6 +1377,14 @@
             return false; // Admin é login separado, nenhum jogador é admin
         }
 
+        async function getEffectiveAdminPassword(){
+            // 1º nuvem (vale no PC e no celular), 2º aparelho, 3º padrão
+            try{
+                const cloud = await window.CachetaFirebase?.lerSenhaAdmin?.();
+                if(cloud){ localStorage.setItem(KEYS.ADMIN_PASS, cloud); return cloud; }
+            }catch(e){}
+            return getAdminPassword();
+        }
         function getAdminPassword() {
             return localStorage.getItem(KEYS.ADMIN_PASS) || DEFAULT_ADMIN_PASS;
         }
@@ -1734,7 +1750,7 @@
 
 
         // Trocar senha do admin - estava sem handler, por isso o Salvar não funcionava
-        function handleAdminPassChange(event){
+        async function handleAdminPassChange(event){
             if(event) event.preventDefault();
             const cur = document.getElementById('admin-pass-current').value;
             const nw = document.getElementById('admin-pass-new').value;
@@ -1745,10 +1761,12 @@
             if(!nw || nw.length < 4){ showToast('A nova senha precisa ter no mínimo 4 caracteres.', 'error'); return; }
             if(nw !== cf){ showToast('A nova senha e a confirmação não são iguais.', 'error'); return; }
             localStorage.setItem(KEYS.ADMIN_PASS, nw);
+            const savedCloud = await window.CachetaFirebase?.salvarSenhaAdmin?.(nw);
+            if(savedCloud){ /* senha já vale no celular também */ }
             document.getElementById('admin-pass-current').value = '';
             document.getElementById('admin-pass-new').value = '';
             document.getElementById('admin-pass-confirm').value = '';
-            showToast('Senha do administrador alterada! Saia e entre de novo com a nova senha para confirmar.', 'success');
+            showToast(savedCloud === false ? 'Senha alterada neste aparelho. Sem internet agora, então no outro aparelho ainda vale a antiga.' : 'Senha alterada! Já vale no PC e no celular.', 'success');
             const _btn = document.getElementById('btn-save-admin-pass'); if(_btn){ _btn.textContent='Salvo ✓'; setTimeout(()=>{ _btn.textContent='Salvar'; }, 2500); }
         }
         // ===== ADMINISTRADOR SEPARADO (não é jogador) =====
@@ -1784,11 +1802,14 @@
                 showToast('Biometria do Admin cadastrada neste aparelho!', 'success');
             }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
         }
-        function handleAdminLogin(){
+        async function handleAdminLogin(){
             const login = document.getElementById('admin-login-user').value.trim();
             const pass = document.getElementById('admin-login-pass').value;
             if(!login || !pass){ showToast('Informe login e senha do administrador.', 'error'); return; }
-            if(!isAdminLoginValid(login, pass)){ showToast('Login ou senha do administrador incorretos.', 'error'); return; }
+            const effPass = await getEffectiveAdminPassword();
+            const okLogin = String(login||'').trim().toLowerCase() === getAdminLogin().toLowerCase();
+            const okPass = String(pass||'') === effPass || String(pass||'') === getAdminPassword();
+            if(!(okLogin && okPass)){ showToast('Login ou senha do administrador incorretos.', 'error'); return; }
             // Admin NÃO entra como jogador
             state.currentUser = { id:'admin', name:'Administrador', nickname:'Admin', phone:'', isAdmin:true, active:true };
             localStorage.setItem(KEYS.CURRENT_USER, 'admin');
@@ -1828,24 +1849,22 @@
             let digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
             if(digits.length < 10 && state.currentUser && state.currentUser.phone) digits = normalizeDigits(state.currentUser.phone);
             if(digits.length < 10){ showToast('Digite seu celular UMA VEZ para vincular a biometria. Depois disso, entra só com a digital, sem digitar nada.', 'error'); return; }
-            if(!window.PublicKeyCredential){ showToast('Este aparelho/navegador não suporta biometria.', 'error'); return; }
-            try{
+            if(!window.PublicKeyCredential){ showToast('Este celular/navegador não suporta biometria. Use o Chrome no Android ou Safari no iPhone.', 'error'); return; }
+            const tryCreate = async (loose) => {
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                const cred = await navigator.credentials.create({
-                    publicKey: {
-                        challenge, rp: { name:'Cacheta Online' },
-                        user: { id: new TextEncoder().encode(digits), name: digits, displayName: digits },
-                        pubKeyCredParams: [{alg:-7, type:'public-key'}, {alg:-257, type:'public-key'}],
-                        authenticatorSelection: { authenticatorAttachment:'platform', userVerification:'required' },
-                        timeout: 60000
-                    }
-                });
+                const opts = { challenge, rp: { name:'Cacheta Online' }, user: { id: new TextEncoder().encode(digits), name: digits, displayName: digits }, pubKeyCredParams: [{alg:-7, type:'public-key'}, {alg:-257, type:'public-key'}], timeout: 60000 };
+                if(!loose) opts.authenticatorSelection = { authenticatorAttachment:'platform', userVerification:'required' };
+                else opts.authenticatorSelection = { userVerification:'preferred' };
+                return await navigator.credentials.create({ publicKey: opts });
+            };
+            try{
+                let cred = null; let lastErr = null;
+                try{ cred = await tryCreate(false); }catch(e){ lastErr = e; cred = await tryCreate(true); }
                 localStorage.setItem(biometricKeyFor(digits), cred.id);
                 const _map = getBioMap(); _map[cred.id] = digits; saveBioMap(_map);
                 updateBiometricStatus();
-                localStorage.setItem(KEYS.CURRENT_USER, 'usr_'+digits);
                 showToast('Biometria cadastrada neste aparelho!', 'success');
-            }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
+            }catch(e){ showToast('Não cadastrou a biometria: ' + (e && e.name ? e.name + ' - ' : '') + (e && e.message ? e.message : 'tente de novo e confirme a digital na hora.'), 'error'); }
         }
         async function loginBiometric(){
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
@@ -3061,12 +3080,18 @@
         function canPlayerBater(player, game) {
             if (!player || player.surrendered) return false;
             const totalCards = getPlayerAllCards(player).length;
-            if (totalCards !== 9) return false;
+            // Vale com 9 cartas (mão inicial) OU com 10 cartas (já comprou, sobra vai para o slot SOBRA)
+            if (totalCards !== 9 && totalCards !== 10) return false;
             return (
                 isValidThreeCardMeld(player.slots[0], game) &&
                 isValidThreeCardMeld(player.slots[1], game) &&
                 isValidThreeCardMeld(player.slots[2], game)
             );
+        }
+        function whichMeldInvalid(player, game){
+            const bad = [];
+            for(let i=0;i<3;i++){ if(!isValidThreeCardMeld(player.slots[i], game)) bad.push('Jogo '+(i+1)); }
+            return bad;
         }
 
         function humanAttemptBater() {
@@ -3075,7 +3100,9 @@
             if (!g || !human || human.surrendered) return;
 
             if (!canPlayerBater(human, g)) {
-                showToast('Para bater, você precisa ter 9 cartas divididas em 3 jogos válidos de 3 cartas (Trinca ou Sequência).', 'error');
+                const bad = whichMeldInvalid(human, g);
+                const total = getPlayerAllCards(human).length;
+                showToast(bad.length ? ('Ainda inválido: ' + bad.join(', ') + '. Arrume para Trinca ou Sequência.') : ('Para bater, tenha 9 cartas (ou 10 com sobra) em 3 jogos válidos. Você tem ' + total + ' cartas.'), 'error');
                 playTone(250, 0.14);
                 return;
             }
@@ -3520,7 +3547,8 @@
 
                 const canDiscard = Boolean(isHumanTurn && g.turnPhase === 'discard' && state.selectedHandCoord);
                 document.getElementById('btn-discard-selected').disabled = !canDiscard;
-                document.getElementById('btn-bater').disabled = !canPlayerBater(human, g);
+                // BATER liberado sempre que os 3 jogos estão válidos, mesmo antes de comprar (mão inicial já válida)
+                document.getElementById('btn-bater').disabled = !(human && !human.surrendered && canPlayerBater(human, g));
             }
 
             renderChatMessages();
