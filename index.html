@@ -1727,14 +1727,17 @@
             const cur = document.getElementById('admin-pass-current').value;
             const nw = document.getElementById('admin-pass-new').value;
             const cf = document.getElementById('admin-pass-confirm').value;
-            if(cur !== getAdminPassword()){ showToast('Senha atual incorreta. A senha atual é a que você usou para entrar como admin.', 'error'); return; }
+            const isAdminLogged = !!(state.currentUser && state.currentUser.isAdmin);
+            // Admin já está logado no painel = já provou quem é. Só exige a senha atual se NÃO estiver logado como admin.
+            if(!isAdminLogged && cur !== getAdminPassword()){ showToast('Senha atual incorreta.', 'error'); return; }
             if(!nw || nw.length < 4){ showToast('A nova senha precisa ter no mínimo 4 caracteres.', 'error'); return; }
             if(nw !== cf){ showToast('A nova senha e a confirmação não são iguais.', 'error'); return; }
             localStorage.setItem(KEYS.ADMIN_PASS, nw);
             document.getElementById('admin-pass-current').value = '';
             document.getElementById('admin-pass-new').value = '';
             document.getElementById('admin-pass-confirm').value = '';
-            showToast('Senha do administrador alterada! Da próxima vez entre com a nova senha.', 'success');
+            showToast('Senha do administrador alterada! Saia e entre de novo com a nova senha para confirmar.', 'success');
+            const _btn = document.getElementById('btn-save-admin-pass'); if(_btn){ _btn.textContent='Salvo ✓'; setTimeout(()=>{ _btn.textContent='Salvar'; }, 2500); }
         }
         // ===== ADMINISTRADOR SEPARADO (não é jogador) =====
         function getAdminLogin(){ return localStorage.getItem(KEYS.ADMIN_LOGIN) || 'admin'; }
@@ -3072,14 +3075,18 @@
             const g = state.game;
             if (!g) return;
 
-            winner.points += 1;
+            // Regra: máximo = pontos iniciais (10). Vencedor CONTINUA com o que tem, sem passar do máximo.
+            const maxPts = g.startPoints || 10;
+            winner.points = Math.min(winner.points, maxPts);
             const losers = [];
-
             g.players.forEach(p => {
+                // Quem desistiu já perdeu 1 pt na hora da desistência - NÃO perde 2 de novo
                 if (p.id !== winner.id && !p.surrendered && p.points > 0) {
                     p.points = Math.max(0, p.points - 2);
                     losers.push(p);
                 }
+                // Trava: ninguém passa do máximo
+                p.points = Math.min(p.points, maxPts);
             });
 
             playTone(880, 0.16);
@@ -3127,7 +3134,9 @@
             if (!g) return;
             const current = g.players[g.turnIndex];
             if (!current || !current.isBot || current.surrendered || current.points <= 0) return;
-
+            // Robô rápido: 150ms normal. Se o jogador real desistiu, 60ms para acabar logo a rodada dos robôs.
+            const humanQuit = g.players.some(p => !p.isBot && p.surrendered);
+            const botDelay = humanQuit ? 60 : 150;
             setTimeout(() => {
                 if (!state.game || state.game !== g) return;
                 const active = g.players[g.turnIndex];
@@ -3165,7 +3174,7 @@
                 handNow.forEach(c => insertCardIntoPlayerSlots(active, c));
 
                 advanceTurnAndRender();
-            }, 650);
+            }, botDelay);
         }
 
         function showRoundEndModal(winner, losers) {
@@ -3174,7 +3183,7 @@
             const loserText = losers.length
                 ? `Perderam 2 pontos (-2 pts): ${losers.map(l => l.nickname).join(', ')}.`
                 : 'Rodada encerrada.';
-            document.getElementById('round-end-subtitle').textContent = `${winner.nickname} ganhou +1 ponto. ${loserText}`;
+            document.getElementById('round-end-subtitle').textContent = `${winner.nickname} continua com ${winner.points} pts (máximo ${maxPts}). ${loserText}`;
 
             const scoresEl = document.getElementById('round-end-scores');
             scoresEl.innerHTML = g.players.map(p => `
@@ -3553,6 +3562,7 @@
             });
             document.getElementById('btn-admin-login')?.addEventListener('click', handleAdminLogin);
             document.getElementById('admin-pass-form')?.addEventListener('submit', handleAdminPassChange);
+            document.addEventListener('submit', (e)=>{ if(e.target && e.target.id==='admin-pass-form'){ handleAdminPassChange(e); } });
             document.getElementById('btn-admin-biometric-login')?.addEventListener('click', loginAdminBiometric);
             document.getElementById('btn-admin-biometric-register')?.addEventListener('click', registerAdminBiometric);
             document.getElementById('btn-biometric-register')?.addEventListener('click', registerBiometric);
