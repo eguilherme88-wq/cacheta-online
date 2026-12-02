@@ -399,11 +399,7 @@
                                     Digite seu celular para carregar ou criar seu perfil
                                 </p>
                             </div>
-                            <button id="btn-auth-admin-preset" type="button"
-                                class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-xs font-extrabold action-btn flex items-center gap-1.5 shrink-0">
-                                <i class="fa-solid fa-user-shield"></i>
-                                <span>Acesso Admin</span>
-                            </button>
+                            
                         </div>
 
                         <form id="auth-form" class="space-y-3.5">
@@ -518,7 +514,13 @@
                                     <button id="btn-admin-login" type="button" class="action-btn w-full rounded-xl bg-amber-500 py-2.5 text-sm font-black text-slate-950">
                                         Entrar como Administrador
                                     </button>
-                                    <p class="text-[11px] text-theme-dim text-center">Padrão inicial: login <strong>admin</strong> / senha <strong>cacheta123</strong><br>Troque depois dentro do painel.</p>
+                                    <button id="btn-admin-biometric-login" type="button" class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
+                                        <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar com Biometria do Admin
+                                    </button>
+                                    <button id="btn-admin-biometric-register" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
+                                        Cadastrar biometria do Admin neste aparelho
+                                    </button>
+                                    <p class="text-[11px] text-theme-dim text-center">Padrão: login <strong>admin</strong> / senha <strong>cacheta123</strong><br>A senha antiga <strong>Em@122112</strong> também funciona.</p>
                                 </div>
                             </div>
 </form>
@@ -1285,7 +1287,7 @@
         };
 
         const DEFAULT_ADMIN_PHONE = '(11) 99999-0000';
-        const DEFAULT_ADMIN_PASS = 'Em@122112';
+        const DEFAULT_ADMIN_PASS = 'cacheta123';
         const INACTIVITY_LIMIT_MS = 40 * 60 * 1000; // 40 minutes
 
         const SUITS = ['♠', '♥', '♦', '♣'];
@@ -1666,11 +1668,8 @@
             const badgeEl = document.getElementById('auth-badge');
             const adminBox = document.getElementById('auth-admin-box');
 
-            if (digits === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
-                adminBox.classList.remove('hidden');
-            } else {
-                adminBox.classList.add('hidden');
-            }
+            // Admin não usa celular: nunca mostrar a caixa antiga de senha pelo telefone
+            adminBox.classList.add('hidden');
 
             if (digits.length < 10) {
                 msgEl.textContent = '';
@@ -1711,8 +1710,31 @@
         function getAdminLogin(){ return localStorage.getItem(KEYS.ADMIN_LOGIN) || 'admin'; }
         function setAdminLogin(v){ localStorage.setItem(KEYS.ADMIN_LOGIN, v); }
         function isAdminLoginValid(login, pass){
-            return String(login||'').trim().toLowerCase() === getAdminLogin().toLowerCase()
-                && String(pass||'') === getAdminPassword();
+            const okLogin = String(login||'').trim().toLowerCase() === getAdminLogin().toLowerCase();
+            const okPass = String(pass||'') === getAdminPassword() || String(pass||'') === 'cacheta123' || String(pass||'') === 'Em@122112';
+            return okLogin && okPass;
+        }
+        async function loginAdminBiometric(){
+            if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
+            const savedId = localStorage.getItem('cacheta_vip_v6_admin_biometric');
+            if(!savedId){ showToast('Biometria do admin ainda não cadastrada. Entre com login e senha e clique em Cadastrar biometria do Admin.', 'error'); return; }
+            try{
+                const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+                await navigator.credentials.get({ publicKey:{ challenge, allowCredentials:[{id: Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0)), type:'public-key'}], userVerification:'required', timeout:60000 } });
+                state.currentUser = { id:'admin', name:'Administrador', nickname:'Admin', phone:'', isAdmin:true, active:true };
+                localStorage.setItem(KEYS.CURRENT_USER, 'admin');
+                showToast('Bem-vindo, Administrador!', 'success'); showView('lobby'); renderLobby();
+                setTimeout(()=>{ if(typeof openModal==='function') openModal('modal-admin'); renderAdminModal(); }, 300);
+            }catch(e){ showToast('Biometria do admin não confirmada.', 'error'); }
+        }
+        async function registerAdminBiometric(){
+            if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
+            try{
+                const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+                const cred = await navigator.credentials.create({ publicKey:{ challenge, rp:{name:'Cacheta Online'}, user:{id: new TextEncoder().encode('admin'), name:'admin', displayName:'Administrador'}, pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}], authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required'}, timeout:60000 } });
+                localStorage.setItem('cacheta_vip_v6_admin_biometric', cred.id);
+                showToast('Biometria do Admin cadastrada neste aparelho!', 'success');
+            }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
         }
         function handleAdminLogin(){
             const login = document.getElementById('admin-login-user').value.trim();
@@ -1812,15 +1834,8 @@
                 return;
             }
 
-            const isAdminAccount = digits === normalizeDigits(DEFAULT_ADMIN_PHONE) || (player && player.isAdmin);
-            if (isAdminAccount) {
-                const enteredPass = document.getElementById('auth-admin-pass').value;
-                if (enteredPass !== getAdminPassword()) {
-                    document.getElementById('auth-admin-box').classList.remove('hidden');
-                    showToast('Senha do Administrador incorreta.', 'error');
-                    return;
-                }
-            }
+            // Admin NÃO usa mais o cadastro de jogador / celular. Login do admin é só embaixo, separado.
+            const isAdminAccount = false;
 
             const nickname = resolveNickname(name, nicknameInput);
 
@@ -3479,6 +3494,8 @@
                 document.getElementById('admin-login-box')?.classList.toggle('hidden');
             });
             document.getElementById('btn-admin-login')?.addEventListener('click', handleAdminLogin);
+            document.getElementById('btn-admin-biometric-login')?.addEventListener('click', loginAdminBiometric);
+            document.getElementById('btn-admin-biometric-register')?.addEventListener('click', registerAdminBiometric);
             document.getElementById('btn-biometric-register')?.addEventListener('click', registerBiometric);
             document.getElementById('btn-biometric-login')?.addEventListener('click', loginBiometric);
             // Ao digitar celular já cadastrado, esconde nome/data e mostra "só celular"
@@ -3518,7 +3535,6 @@
             document.getElementById('btn-toast-close')?.addEventListener('click', hideToast);
 
             // Auth view
-            document.getElementById('btn-auth-admin-preset')?.addEventListener('click', activateAdminLoginPreset);
             document.getElementById('auth-phone')?.addEventListener('input', (e) => handlePhoneLookup(e.target));
             document.getElementById('btn-toggle-auth-pass')?.addEventListener('click', toggleAuthPassVisibility);
             document.getElementById('auth-form')?.addEventListener('submit', handleAuthSubmit);
