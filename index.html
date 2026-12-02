@@ -440,7 +440,16 @@
                                     class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
                             </div>
 
-                            <div>
+                                                        <div>
+                                <label for="auth-birth" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    DATA DE NASCIMENTO *
+                                </label>
+                                <input id="auth-birth" type="text" required maxlength="10" inputmode="numeric"
+                                    placeholder="26/02/1978"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+<div>
                                 <label for="auth-pix" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
                                     CHAVE PIX <span class="text-theme-dim font-normal normal-case">(para salas com aposta)</span>
                                 </label>
@@ -1186,7 +1195,41 @@
         </div>
     </div>
 
-    <script>
+        <!-- Firebase / Firestore - Cacheta Online -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        const firebaseConfig = {
+          apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
+          authDomain: "cacheta-online-44d18.firebaseapp.com",
+          projectId: "cacheta-online-44d18",
+          storageBucket: "cacheta-online-44d18.firebasestorage.app",
+          messagingSenderId: "277452761060",
+          appId: "1:277452761060:web:72d9ac5771f9ec616049f1"
+        };
+        let db = null;
+        try { db = getFirestore(initializeApp(firebaseConfig)); } catch(e){ console.warn('Firebase indisponivel', e); }
+        window.CachetaFirebase = {
+            async salvarParticipante(player){
+                if(!db) return;
+                try{
+                    await setDoc(doc(collection(db,'participantes'), player.id), {
+                        nome: player.name || '',
+                        apelido: player.nickname || '',
+                        telefone: player.phone || '',
+                        dataNascimento: player.dataNascimento || '',
+                        pixKey: player.pixKey || '',
+                        sala: 'aguardando',
+                        active: player.active !== false,
+                        isAdmin: !!player.isAdmin,
+                        dataCadastro: serverTimestamp(),
+                        atualizadoEm: serverTimestamp()
+                    }, { merge:true });
+                }catch(e){ console.warn('Nao salvou no Firestore:', e); }
+            }
+        };
+    </script>
+<script>
         /* =====================================================================
            STORAGE KEYS, CONSTANTS & APPLICATION STATE
            ===================================================================== */
@@ -1630,6 +1673,7 @@
             const name = document.getElementById('auth-name').value.trim();
             const nicknameInput = document.getElementById('auth-nickname').value.trim();
             const pixKey = document.getElementById('auth-pix').value.trim();
+            const dataNascimento = (document.getElementById('auth-birth')?.value || '').trim();
 
             if (digits.length < 10) {
                 showToast('Informe um número de celular válido com DDD.', 'error');
@@ -1637,6 +1681,10 @@
             }
             if (!name) {
                 showToast('Informe o nome completo.', 'error');
+                return;
+            }
+            if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento)) {
+                showToast('Informe a data de nascimento como DD/MM/AAAA. Ex: 26/02/1978', 'error');
                 return;
             }
 
@@ -1664,6 +1712,7 @@
             if (player) {
                 player.name = name;
                 player.nickname = nickname;
+                player.dataNascimento = dataNascimento;
                 player.pixKey = pixKey;
                 player.phone = formattedPhone;
                 if (isAdminAccount) player.isAdmin = true;
@@ -1674,6 +1723,7 @@
                     name,
                     nickname,
                     pixKey,
+                    dataNascimento,
                     isAdmin: Boolean(isAdminAccount),
                     active: true,
                     favorites: [],
@@ -1685,6 +1735,7 @@
             }
 
             savePlayers(players);
+            if (window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(player);
             state.currentUser = player;
             localStorage.setItem(KEYS.CURRENT_USER, player.id);
 
@@ -3308,6 +3359,14 @@
         }
 
         function bindAllEvents() {
+            const birthEl = document.getElementById('auth-birth');
+            birthEl?.addEventListener('input', () => {
+                let v = birthEl.value.replace(/\D/g,'').slice(0,8);
+                if (v.length > 4) v = v.slice(0,2) + '/' + v.slice(2,4) + '/' + v.slice(4);
+                else if (v.length > 2) v = v.slice(0,2) + '/' + v.slice(2);
+                birthEl.value = v;
+            });
+
             // Header controls
             document.getElementById('btn-header-logo')?.addEventListener('click', navigateFromLogo);
             document.getElementById('btn-header-install')?.addEventListener('click', openInstallModal);
