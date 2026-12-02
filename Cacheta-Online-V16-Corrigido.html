@@ -1,0 +1,3575 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b3b24">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Cacheta VIP">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="./cacheta-vip.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="./cacheta-vip-icon-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./cacheta-vip-icon-192.png">
+    <title>Cacheta Online — MESA VIP</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: ['selector', '[data-theme="dark"]'],
+            theme: {
+                extend: {
+                    fontFamily: {
+                        arial: ['Arial', 'Helvetica', 'Liberation Sans', 'sans-serif'],
+                        sans: ['Inter', 'Arial', 'Helvetica', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- FontAwesome & Google Fonts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-page: #062114;
+            --bg-grad: radial-gradient(circle at 15% 15%, #0e472b 0%, #062114 58%, #03130b 100%);
+            --bg-header: rgba(5, 25, 16, 0.94);
+            --bg-surface: rgba(10, 42, 26, 0.92);
+            --bg-surface-strong: #0c3320;
+            --bg-subtle: rgba(255, 255, 255, 0.06);
+            --bg-input: #072215;
+            --bg-felt: radial-gradient(circle at 50% 42%, #15623c 0%, #0b3c24 68%, #072717 100%);
+            --text-main: #f8fafc;
+            --text-muted: #cbd5e1;
+            --text-dim: #94a3b8;
+            --border-main: rgba(251, 191, 36, 0.25);
+            --border-subtle: rgba(255, 255, 255, 0.16);
+            --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.35);
+            color-scheme: dark;
+        }
+
+        html[data-theme="light"] {
+            --bg-page: #edf2ef;
+            --bg-grad: linear-gradient(180deg, #f5f8f6 0%, #e7eee9 100%);
+            --bg-header: rgba(255, 255, 255, 0.98);
+            --bg-surface: #ffffff;
+            --bg-surface-strong: #f8fafc;
+            --bg-subtle: #f1f5f9;
+            --bg-input: #ffffff;
+            --bg-felt: radial-gradient(circle at 50% 42%, #1b6e44 0%, #104b2d 72%, #0a341f 100%);
+            --text-main: #0f172a;
+            --text-muted: #334155;
+            --text-dim: #64748b;
+            --border-main: #cbd5e1;
+            --border-subtle: #cbd5e1;
+            --shadow-card: 0 8px 22px rgba(15, 23, 42, 0.08);
+            color-scheme: light;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Inter', Arial, Helvetica, sans-serif;
+            background: var(--bg-page);
+            background-image: var(--bg-grad);
+            color: var(--text-main);
+            overflow-x: hidden;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .brand-arial {
+            font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+        }
+
+        .vip-header {
+            background: var(--bg-header);
+            border-bottom: 1px solid var(--border-main);
+            backdrop-filter: blur(10px);
+        }
+
+        .vip-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-main);
+            box-shadow: var(--shadow-card);
+            color: var(--text-main);
+        }
+
+        .vip-subtle {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .text-theme-main { color: var(--text-main); }
+        .text-theme-muted { color: var(--text-muted); }
+        .text-theme-dim { color: var(--text-dim); }
+
+        .field-control {
+            background-color: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .field-control:focus {
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+            outline: none;
+        }
+
+        .field-control option {
+            background-color: var(--bg-surface-strong);
+            color: var(--text-main);
+        }
+
+        .casino-felt {
+            background: var(--bg-felt);
+            border: 2px solid rgba(251, 191, 36, 0.35);
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45), var(--shadow-card);
+        }
+
+        .action-btn {
+            transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+            cursor: pointer;
+        }
+
+        .action-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+        }
+
+        .action-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Playing Card Styling */
+        .playing-card {
+            width: 68px;
+            height: 98px;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+            position: relative;
+            user-select: none;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        @media (min-width: 640px) {
+            .playing-card {
+                width: 78px;
+                height: 112px;
+                border-radius: 11px;
+            }
+        }
+
+        .playing-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.36);
+        }
+
+        .playing-card.selected {
+            transform: translateY(-10px);
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 12px 22px rgba(0, 0, 0, 0.4);
+        }
+
+        .playing-card.wildcard-card {
+            border-color: #eab308;
+            box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.5), 0 8px 18px rgba(0, 0, 0, 0.32);
+        }
+
+        .playing-card.card-back {
+            background: linear-gradient(135deg, #991b1b 0%, #7f1d1d 50%, #450a0a 100%);
+            border: 2px solid #fbbf24;
+            color: #fef3c7;
+        }
+
+        .card-red { color: #dc2626; }
+        .card-black { color: #0f172a; }
+
+        .meld-slot {
+            border: 1.5px dashed rgba(251, 191, 36, 0.42);
+            background: rgba(0, 0, 0, 0.22);
+        }
+
+        html[data-theme="light"] .meld-slot {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(254, 240, 138, 0.7);
+        }
+
+        .meld-slot.valid-meld {
+            border: 2px solid #22c55e;
+            background: rgba(34, 197, 94, 0.16);
+        }
+
+        /* Clean custom scrollbar for lists */
+        .clean-scroll {
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+        }
+
+        .clean-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .clean-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 999px;
+        }
+
+        /* Right-side retractable table chat drawer */
+        .chat-right-drawer {
+            position: fixed;
+            top: 4.5rem;
+            right: 0.75rem;
+            bottom: 0.75rem;
+            width: min(21rem, calc(100vw - 1.5rem));
+            z-index: 45;
+            display: flex;
+            flex-direction: column;
+            transform: translateX(0);
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+        }
+
+        .chat-right-drawer.retracted {
+            transform: translateX(calc(100% + 1.5rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .chat-retract-tab {
+            position: fixed;
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+            z-index: 44;
+            border-top-left-radius: 1rem;
+            border-bottom-left-radius: 1rem;
+            border-right: none;
+            box-shadow: -6px 6px 22px rgba(0, 0, 0, 0.35);
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .chat-retract-tab:hover {
+            transform: translateY(-50%) translateX(-2px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TOP HEADER BAR -->
+    <header class="vip-header sticky top-0 z-40 w-full">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Top-Left Brand -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button id="btn-header-logo" type="button" title="Início"
+                    class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center shadow action-btn shrink-0">
+                    <i class="fa-solid fa-spade text-sm"></i>
+                </button>
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="brand-arial text-lg sm:text-xl text-theme-main truncate">
+                        Cacheta Online
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-400 text-[10px] sm:text-[11px] font-black tracking-wider uppercase shrink-0">
+                        MESA VIP
+                    </span>
+                </div>
+            </div>
+
+            <!-- Top-Right Controls -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="btn-header-install" type="button"
+                    class="install-trigger px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow action-btn flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i>
+                    <span class="hidden md:inline">Instalar App</span>
+                </button>
+
+                <button id="btn-header-admin" type="button"
+                    class="hidden px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow action-btn flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span class="hidden sm:inline">Admin</span>
+                </button>
+
+                <button id="btn-header-rules" type="button" title="Regras da Cacheta"
+                    class="px-2.5 py-1.5 rounded-xl vip-subtle text-xs font-bold action-btn flex items-center gap-1.5">
+                    <i class="fa-solid fa-book-open text-amber-400"></i>
+                    <span class="hidden sm:inline">Regras</span>
+                </button>
+
+                <button id="btn-header-sound" type="button" title="Som"
+                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl vip-subtle flex items-center justify-center action-btn">
+                    <i id="icon-sound" class="fa-solid fa-volume-high text-xs sm:text-sm text-amber-400"></i>
+                </button>
+
+                <button id="btn-header-theme" type="button" title="Alternar Tema Claro / Escuro"
+                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl vip-subtle flex items-center justify-center action-btn">
+                    <i id="icon-theme" class="fa-solid fa-sun text-xs sm:text-sm text-amber-400"></i>
+                </button>
+
+                <button id="btn-header-fullscreen" type="button" title="Tela Cheia"
+                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl vip-subtle flex items-center justify-center action-btn">
+                    <i id="icon-fullscreen" class="fa-solid fa-expand text-xs sm:text-sm text-theme-muted"></i>
+                </button>
+
+                <button id="btn-header-logout" type="button"
+                    class="hidden px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow action-btn flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span class="hidden sm:inline">Sair</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- TOAST / ALERT BANNER -->
+    <div id="toast-banner" class="hidden fixed top-20 right-4 z-50 max-w-sm w-full px-4 py-3 rounded-2xl vip-card border-l-4 border-l-amber-400 flex items-start gap-3">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
+        <div id="toast-text" class="text-xs sm:text-sm font-semibold text-theme-main flex-1"></div>
+        <button id="btn-toast-close" type="button" class="text-theme-dim hover:text-theme-main text-xs action-btn">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    </div>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+        <!-- VIEW 1: AUTH / ENTRY (TWO-COLUMN VIP CLUB) -->
+        <section id="view-auth" class="min-h-[calc(100vh-8rem)] flex items-center">
+            <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+
+                <!-- Left Hero Pitch -->
+                <div class="lg:col-span-6 space-y-5">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-400 text-xs font-extrabold uppercase tracking-wider">
+                        <i class="fa-solid fa-crown"></i>
+                        <span>CLUBE PRIVADO DE CACHETA</span>
+                    </div>
+
+                    <h1 class="text-3xl sm:text-5xl font-black leading-[1.1] tracking-tight text-theme-main">
+                        Entre na <span class="text-amber-400">Mesa VIP</span> e dispute cada ponto
+                    </h1>
+
+                    <p class="text-sm sm:text-base text-theme-muted leading-relaxed max-w-xl">
+                        Cadastre-se pelo número de celular, convide amigos favoritos pelo WhatsApp com código de sala, avalie sua mão antes da primeira jogada e monte suas 3 trincas ou sequências.
+                    </p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl pt-1">
+                        <div class="vip-card rounded-2xl p-3.5">
+                            <div class="text-lg sm:text-xl font-black text-amber-400">-1 / -2 pts</div>
+                            <div class="text-xs text-theme-muted mt-0.5 font-medium">Desistência vs Derrota</div>
+                        </div>
+                        <div class="vip-card rounded-2xl p-3.5">
+                            <div class="text-lg sm:text-xl font-black text-emerald-400">3 × 3 Cartas</div>
+                            <div class="text-xs text-theme-muted mt-0.5 font-medium">Organização em Jogos</div>
+                        </div>
+                        <div class="vip-card rounded-2xl p-3.5">
+                            <div class="text-lg sm:text-xl font-black text-sky-400">Cor Oposta</div>
+                            <div class="text-xs text-theme-muted mt-0.5 font-medium">Coringa da Vira</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Registration / Login Form -->
+                <div class="lg:col-span-6">
+                    <div class="vip-card rounded-3xl p-5 sm:p-7 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl sm:text-2xl font-black text-theme-main">Cadastro / Acesso do Jogador</h2>
+                                <p class="text-xs sm:text-sm text-theme-muted">
+                                    Digite seu celular para carregar ou criar seu perfil
+                                </p>
+                            </div>
+                            <button id="btn-auth-admin-preset" type="button"
+                                class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-400 text-xs font-extrabold action-btn flex items-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-user-shield"></i>
+                                <span>Acesso Admin</span>
+                            </button>
+                        </div>
+
+                        <form id="auth-form" class="space-y-3.5">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <label for="auth-phone" class="text-[11px] font-extrabold uppercase tracking-wider text-theme-muted">
+                                        CELULAR (ID ÚNICO) *
+                                    </label>
+                                    <span id="auth-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold">
+                                        Cadastrado
+                                    </span>
+                                </div>
+                                <input id="auth-phone" type="tel" required maxlength="16"
+                                    placeholder="(11) 98765-4321"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm font-semibold">
+                                <p id="auth-lookup-msg" class="text-xs text-amber-400 mt-1 min-h-[16px] font-medium"></p>
+                            </div>
+
+                            <div>
+                                <label for="auth-name" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    NOME COMPLETO *
+                                </label>
+                                <input id="auth-name" type="text" required maxlength="60"
+                                    placeholder="Ex: Carlos Eduardo Silva"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+                            <div>
+                                <label for="auth-nickname" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    APELIDO <span class="text-theme-dim font-normal normal-case">(opcional — usa o 1º nome se vazio)</span>
+                                </label>
+                                <input id="auth-nickname" type="text" maxlength="25"
+                                    placeholder="Ex: Cadu"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+                                                        <div>
+                                <label for="auth-birth" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    DATA DE NASCIMENTO *
+                                </label>
+                                <input id="auth-birth" type="text" required maxlength="10" inputmode="numeric"
+                                    placeholder="26/02/1978"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+<div>
+                                <label for="auth-pix" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    CHAVE PIX <span class="text-theme-dim font-normal normal-case">(para salas com aposta)</span>
+                                </label>
+                                <input id="auth-pix" type="text" maxlength="80"
+                                    placeholder="Ex: cadu@email.com, celular ou chave aleatória"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+                            <!-- Admin Password Box -->
+                            <div id="auth-admin-box" class="hidden vip-subtle rounded-2xl p-3.5 space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label for="auth-admin-pass" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">
+                                        SENHA DO ADMINISTRADOR *
+                                    </label>
+                                    <span class="text-xs text-theme-muted">
+                                        Padrão inicial: <strong class="text-amber-400 font-mono">Em@122112</strong>
+                                    </span>
+                                </div>
+                                <div class="relative flex items-center">
+                                    <input id="auth-admin-pass" type="password" autocomplete="current-password"
+                                        placeholder="Digite a senha do administrador"
+                                        class="field-control w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm">
+                                    <button id="btn-toggle-auth-pass" type="button" title="Mostrar ou ocultar senha"
+                                        class="absolute right-2.5 p-1.5 text-theme-dim hover:text-amber-400 action-btn">
+                                        <i id="auth-pass-eye" class="fa-regular fa-eye text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button id="btn-auth-submit" type="submit"
+                                class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm shadow-lg action-btn">
+                                Entrar no Salão de Salas
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: LOBBY & ONLINE ROOMS -->
+        <section id="view-lobby" class="hidden space-y-5">
+
+            <!-- Player Summary Card -->
+            <div class="vip-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <div id="lobby-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black text-lg flex items-center justify-center shrink-0 shadow">
+                        JV
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="lobby-nickname" class="font-black text-base sm:text-lg text-theme-main truncate">Jogador</span>
+                            <span id="lobby-admin-badge" class="hidden px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-400 text-[10px] font-black uppercase">
+                                ADMIN
+                            </span>
+                            <span id="lobby-stats" class="text-xs font-semibold text-amber-400">
+                                0 vitórias • 0 jogos
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-theme-muted mt-0.5">
+                            <span id="lobby-fullname" class="truncate">Nome</span>
+                            <span>•</span>
+                            <span id="lobby-phone" class="font-mono">(00) 00000-0000</span>
+                            <span>•</span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <i class="fa-brands fa-pix text-emerald-400"></i>
+                                <span id="lobby-pix-display">Sem chave PIX</span>
+                                <button id="btn-edit-pix" type="button" class="text-amber-400 hover:underline font-bold action-btn">
+                                    Editar PIX
+                                </button>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button id="btn-lobby-install" type="button"
+                        class="install-trigger px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow action-btn flex items-center gap-2">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Instalar App</span>
+                    </button>
+
+                    <button id="btn-quick-solo" type="button"
+                        class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs sm:text-sm font-black shadow action-btn flex items-center gap-2">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Partida Rápida (vs Bots)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Lobby Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+                <!-- Left Column: Join by code, Create Room, Available Rooms -->
+                <div class="lg:col-span-6 space-y-5">
+
+                    <!-- Join Existing Room -->
+                    <div class="vip-card rounded-2xl p-4 sm:p-5 space-y-3">
+                        <h3 class="font-extrabold text-sm sm:text-base text-theme-main flex items-center gap-2">
+                            <i class="fa-solid fa-door-open text-amber-400"></i>
+                            <span>Entrar em Sala Existente</span>
+                        </h3>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input id="join-room-code" type="text" maxlength="12"
+                                placeholder="EX: CACH-4821"
+                                class="field-control flex-1 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase">
+                            <button id="btn-join-room" type="button"
+                                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow action-btn shrink-0">
+                                Entrar na Sala
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Create New Room -->
+                    <div class="vip-card rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-extrabold text-sm sm:text-base text-theme-main flex items-center gap-2">
+                                <i class="fa-solid fa-circle-plus text-amber-400"></i>
+                                <span>Criar Nova Sala Online</span>
+                            </h3>
+                            <span id="preview-room-code" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-400 font-mono text-xs font-extrabold">
+                                CACH-0000
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label for="create-max-players" class="block text-[11px] font-extrabold uppercase text-theme-muted mb-1">
+                                    JOGADORES
+                                </label>
+                                <select id="create-max-players" class="field-control w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold">
+                                    <option value="2">2 Jogadores</option>
+                                    <option value="3">3 Jogadores</option>
+                                    <option value="4" selected>4 Jogadores</option>
+                                    <option value="5">5 Jogadores</option>
+                                    <option value="6">6 Jogadores</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="create-start-points" class="block text-[11px] font-extrabold uppercase text-theme-muted mb-1">
+                                    PONTOS INICIAIS
+                                </label>
+                                <select id="create-start-points" class="field-control w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold">
+                                    <option value="7">7 Pontos</option>
+                                    <option value="10" selected>10 Pontos</option>
+                                    <option value="15">15 Pontos</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="create-wildcard-mode" class="block text-[11px] font-extrabold uppercase text-theme-muted mb-1">
+                                    CORINGA
+                                </label>
+                                <select id="create-wildcard-mode" class="field-control w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold">
+                                    <option value="vira_opposite" selected>Vira (Cor Oposta)</option>
+                                    <option value="jokers">4 Jokers</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Bet Mode Selection -->
+                        <div class="vip-subtle rounded-xl p-3 space-y-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="create-bet-mode" class="block text-[11px] font-extrabold uppercase text-theme-muted mb-1">
+                                        MODALIDADE DE APOSTA
+                                    </label>
+                                    <select id="create-bet-mode" class="field-control w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold">
+                                        <option value="none" selected>Sem Aposta em Dinheiro</option>
+                                        <option value="paid">Com Aposta por Jogador (PIX)</option>
+                                    </select>
+                                </div>
+
+                                <div id="bet-amount-wrapper" class="hidden">
+                                    <label for="create-bet-amount" class="block text-[11px] font-extrabold uppercase text-amber-400 mb-1">
+                                        VALOR POR JOGADOR (R$)
+                                    </label>
+                                    <input id="create-bet-amount" type="number" min="1" max="50000" step="1" value="20"
+                                        class="field-control w-full rounded-xl px-3 py-2 text-xs sm:text-sm font-bold">
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-theme-dim">
+                                Salas sem partida em andamento fecham automaticamente após <strong>40 minutos</strong> de inatividade.
+                            </p>
+                        </div>
+
+                        <button id="btn-create-room" type="button"
+                            class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-sm font-black shadow action-btn">
+                            Criar Sala e Gerar Código
+                        </button>
+                    </div>
+
+                    <!-- Available Rooms List -->
+                    <div class="vip-card rounded-2xl p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-extrabold text-sm sm:text-base text-theme-main flex items-center gap-2">
+                                <i class="fa-solid fa-list-ul text-amber-400"></i>
+                                <span>Salas Disponíveis</span>
+                            </h3>
+                            <button id="btn-refresh-rooms" type="button"
+                                class="text-xs font-bold text-amber-400 hover:underline action-btn">
+                                Atualizar
+                            </button>
+                        </div>
+
+                        <div id="available-rooms-list" class="clean-scroll max-h-72 space-y-2.5 pr-1">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Active Room Staging + Registered Players WhatsApp Invite -->
+                <div class="lg:col-span-6 space-y-5">
+
+                    <!-- Active Room Box -->
+                    <div class="vip-card rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] font-extrabold uppercase tracking-wider text-theme-dim">
+                                    SALA ATIVA
+                                </div>
+                                <div class="flex items-center gap-2.5 mt-0.5">
+                                    <span id="active-room-code" class="text-xl sm:text-2xl font-black font-mono text-amber-400">
+                                        NENHUMA
+                                    </span>
+                                    <button id="btn-copy-code" type="button" disabled
+                                        class="px-2.5 py-1 rounded-lg vip-subtle text-xs font-bold action-btn flex items-center gap-1">
+                                        <i class="fa-regular fa-copy"></i>
+                                        <span>Copiar</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="active-room-meta" class="text-xs text-theme-muted text-right">
+                                Crie ou entre em uma sala
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-theme-muted">
+                                    JOGADORES NA MESA
+                                </span>
+                                <button id="btn-add-bot" type="button" disabled
+                                    class="px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-400 text-xs font-bold action-btn flex items-center gap-1.5">
+                                    <i class="fa-solid fa-robot"></i>
+                                    <span>+ Adicionar Bot</span>
+                                </button>
+                            </div>
+
+                            <div id="active-room-players" class="clean-scroll max-h-44 space-y-1.5 pr-1">
+                                <div class="text-xs text-theme-dim py-2">Nenhuma sala selecionada.</div>
+                            </div>
+                        </div>
+
+                        <button id="btn-start-match" type="button" disabled
+                            class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black shadow action-btn flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>Iniciar Partida na Mesa</span>
+                        </button>
+                    </div>
+
+                    <!-- WhatsApp Invite Selector with Favorites -->
+                    <div class="vip-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-extrabold text-sm sm:text-base text-theme-main flex items-center gap-2">
+                                <i class="fa-brands fa-whatsapp text-emerald-400 text-lg"></i>
+                                <span>Convidar Jogadores Cadastrados</span>
+                            </h3>
+                            <span id="selected-invite-count" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-extrabold">
+                                0 selecionado(s)
+                            </span>
+                        </div>
+
+                        <p class="text-xs text-theme-muted">
+                            Marque os jogadores e clique na estrela <strong class="text-amber-400">★</strong> para separar seus favoritos.
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="invite-search" type="text" placeholder="Buscar nome, apelido ou celular..."
+                                class="field-control flex-1 min-w-[160px] rounded-xl px-3 py-2 text-xs sm:text-sm">
+
+                            <button id="btn-filter-favorites" type="button"
+                                class="px-3 py-2 rounded-xl vip-subtle text-xs font-extrabold action-btn flex items-center gap-1.5">
+                                <i class="fa-solid fa-star text-amber-400"></i>
+                                <span>Apenas Favoritos</span>
+                            </button>
+
+                            <button id="btn-select-all-invitees" type="button"
+                                class="px-2.5 py-2 rounded-xl vip-subtle text-xs font-bold action-btn">
+                                Todos
+                            </button>
+
+                            <button id="btn-clear-invitees" type="button"
+                                class="px-2.5 py-2 rounded-xl vip-subtle text-xs font-bold action-btn">
+                                Limpar
+                            </button>
+                        </div>
+
+                        <div id="invite-players-list" class="clean-scroll max-h-60 space-y-2 pr-1">
+                            <!-- Populated dynamically -->
+                        </div>
+
+                        <button id="btn-send-whatsapp" type="button"
+                            class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black shadow action-btn flex items-center justify-center gap-2">
+                            <i class="fa-brands fa-whatsapp text-base"></i>
+                            <span>Enviar Convite pelo WhatsApp</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 3: CACHETA GAMEPLAY TABLE -->
+        <section id="view-game" class="hidden space-y-4 pr-0 sm:pr-10">
+
+            <!-- Top Table Bar -->
+            <div class="vip-card rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button id="btn-leave-game" type="button"
+                        class="px-3 py-1.5 rounded-xl vip-subtle text-xs font-bold action-btn flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Sair da Mesa</span>
+                    </button>
+
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="game-room-badge" class="font-mono font-black text-sm text-amber-400">CACH-0000</span>
+                            <span id="game-round-badge" class="text-xs font-bold text-theme-muted">Rodada #1</span>
+                            <span id="game-bet-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 text-[11px] font-extrabold"></span>
+                        </div>
+                        <div id="game-turn-status" class="text-xs sm:text-sm font-bold text-theme-main">
+                            Preparando rodada...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="btn-top-chat-toggle" type="button"
+                        class="px-3 py-1.5 rounded-xl vip-subtle text-xs font-bold action-btn flex items-center gap-1.5 relative">
+                        <i class="fa-regular fa-comments text-amber-400"></i>
+                        <span>Chat</span>
+                        <span id="top-chat-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
+                            0
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Opponents Scoreboard -->
+            <div id="game-opponents-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Felt Arena -->
+            <div class="casino-felt rounded-3xl p-4 sm:p-6 space-y-5">
+
+                <!-- Center Deck, Vira, Discard & Wildcard Info -->
+                <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-7 py-1">
+
+                    <!-- Draw Pile -->
+                    <div class="flex flex-col items-center gap-1.5">
+                        <button id="btn-draw-deck" type="button"
+                            class="playing-card card-back flex flex-col items-center justify-center action-btn">
+                            <i class="fa-solid fa-layer-group text-xl text-amber-300"></i>
+                            <span class="text-[10px] font-black uppercase tracking-wider mt-1">MONTE</span>
+                        </button>
+                        <span id="deck-count-label" class="text-xs font-bold text-white/90">0 cartas</span>
+                    </div>
+
+                    <!-- Vira & Wildcard Indicator -->
+                    <div id="vira-zone" class="flex flex-col items-center gap-1.5">
+                        <div id="vira-card-slot"></div>
+                        <span id="wildcard-rule-label" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold text-center">
+                            Coringa
+                        </span>
+                    </div>
+
+                    <!-- Discard Pile -->
+                    <div class="flex flex-col items-center gap-1.5">
+                        <button id="btn-draw-discard" type="button"
+                            class="action-btn rounded-xl focus:outline-none">
+                            <div id="discard-card-slot"></div>
+                        </button>
+                        <span class="text-xs font-bold text-white/90">Lixo</span>
+                    </div>
+                </div>
+
+                <!-- Initial Surrender Decision Banner (-1 pt vs -2 pts) -->
+                <div id="surrender-decision-box" class="hidden max-w-2xl mx-auto rounded-2xl bg-slate-950/85 border border-amber-400/50 p-4 text-center space-y-3 shadow-xl">
+                    <div class="text-sm sm:text-base font-black text-amber-300">
+                        Avaliação Inicial da Mão (Antes da 1ª Jogada)
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-200">
+                        Se seu jogo não favorece, você pode <strong>Desistir agora perdendo apenas 1 ponto (-1 pt)</strong>. Se jogar a rodada e perder quando alguém bater, perderá <strong>2 pontos (-2 pts)</strong>.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button id="btn-surrender-initial" type="button"
+                            class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-black shadow action-btn">
+                            Desistir Agora (-1 pt)
+                        </button>
+                        <button id="btn-keep-initial" type="button"
+                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black shadow action-btn">
+                            Jogar Esta Mão
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Player Hand Organized into 3 Melds (3x3) + Extra Slot -->
+                <div class="bg-black/30 rounded-2xl p-3 sm:p-4 border border-white/15 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="player-hand-title" class="text-xs sm:text-sm font-black text-amber-300">
+                                Sua Mão (3 Jogos de 3 Cartas)
+                            </span>
+                            <span id="player-points-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-extrabold">
+                                10 pts
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <button id="btn-auto-group" type="button"
+                                class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold action-btn">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Agrupar Jogos
+                            </button>
+                            <button id="btn-sort-suit" type="button"
+                                class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold action-btn">
+                                Naipe
+                            </button>
+                            <button id="btn-sort-rank" type="button"
+                                class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold action-btn">
+                                Valor
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3 Meld Compartments + Extra Slot -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                        <div id="meld-slot-0" data-slot="0"
+                            class="meld-slot md:col-span-3 rounded-2xl p-2.5 flex flex-col justify-between min-h-[144px]">
+                            <div class="flex items-center justify-between text-[11px] font-extrabold text-white/90 mb-1.5">
+                                <span>JOGO 1</span>
+                                <span id="meld-status-0" class="text-amber-300">3 cartas</span>
+                            </div>
+                            <div id="meld-cards-0" class="flex items-center justify-center gap-1.5 flex-wrap my-auto"></div>
+                        </div>
+
+                        <div id="meld-slot-1" data-slot="1"
+                            class="meld-slot md:col-span-3 rounded-2xl p-2.5 flex flex-col justify-between min-h-[144px]">
+                            <div class="flex items-center justify-between text-[11px] font-extrabold text-white/90 mb-1.5">
+                                <span>JOGO 2</span>
+                                <span id="meld-status-1" class="text-amber-300">3 cartas</span>
+                            </div>
+                            <div id="meld-cards-1" class="flex items-center justify-center gap-1.5 flex-wrap my-auto"></div>
+                        </div>
+
+                        <div id="meld-slot-2" data-slot="2"
+                            class="meld-slot md:col-span-3 rounded-2xl p-2.5 flex flex-col justify-between min-h-[144px]">
+                            <div class="flex items-center justify-between text-[11px] font-extrabold text-white/90 mb-1.5">
+                                <span>JOGO 3</span>
+                                <span id="meld-status-2" class="text-amber-300">3 cartas</span>
+                            </div>
+                            <div id="meld-cards-2" class="flex items-center justify-center gap-1.5 flex-wrap my-auto"></div>
+                        </div>
+
+                        <div id="meld-slot-3" data-slot="3"
+                            class="meld-slot md:col-span-3 rounded-2xl p-2.5 flex flex-col justify-between min-h-[144px]">
+                            <div class="flex items-center justify-between text-[11px] font-extrabold text-amber-200 mb-1.5">
+                                <span>SOBRA / 10ª CARTA</span>
+                                <span id="meld-status-3" class="text-white/70">Descarte</span>
+                            </div>
+                            <div id="meld-cards-3" class="flex items-center justify-center gap-1.5 flex-wrap my-auto"></div>
+                        </div>
+                    </div>
+
+                    <!-- Turn Action Buttons -->
+                    <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                        <div id="selected-card-hint" class="text-xs text-white/85 font-medium">
+                            Clique em duas cartas para trocar de lugar ou arraste para qualquer jogo.
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="btn-discard-selected" type="button" disabled
+                                class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-black shadow action-btn flex items-center gap-1.5">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Descartar Carta</span>
+                            </button>
+
+                            <button id="btn-bater" type="button" disabled
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-xs sm:text-sm font-black shadow-lg action-btn flex items-center gap-1.5">
+                                <i class="fa-solid fa-trophy"></i>
+                                <span>BATER!</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PIX Info Bar when Room has Bet -->
+                <div id="game-pix-info" class="hidden rounded-2xl bg-black/35 border border-emerald-400/30 p-3 text-xs text-white/90">
+                    <!-- Populated when room betMode === 'paid' -->
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT-SIDE RETRACTABLE TABLE CHAT DRAWER & EDGE TAB -->
+        <button id="chat-edge-tab" type="button" title="Expandir Chat da Mesa"
+            class="chat-retract-tab hidden vip-card px-2.5 py-3.5 flex flex-col items-center gap-2 action-btn">
+            <i class="fa-solid fa-chevron-left text-xs text-amber-400"></i>
+            <i class="fa-regular fa-comments text-sm text-amber-400"></i>
+            <span class="text-[10px] font-black tracking-widest text-theme-main" style="writing-mode: vertical-rl; transform: rotate(180deg);">
+                CHAT
+            </span>
+            <span id="edge-chat-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
+                0
+            </span>
+        </button>
+
+        <aside id="game-chat-box" aria-label="Chat da Mesa"
+            class="chat-right-drawer retracted vip-card rounded-3xl p-4">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)] shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-regular fa-comments text-amber-400 text-base"></i>
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-black text-theme-main leading-tight">Chat da Mesa</h4>
+                        <span class="text-[10px] text-theme-dim">Retrátil no canto direito</span>
+                    </div>
+                </div>
+
+                <button id="btn-retract-chat" type="button" title="Retrair Chat para o canto"
+                    class="px-2.5 py-1 rounded-xl vip-subtle text-[11px] font-extrabold text-amber-400 action-btn flex items-center gap-1">
+                    <span>Retrair</span>
+                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+            </div>
+
+            <!-- Quick Chat Phrases -->
+            <div class="flex flex-wrap gap-1.5 py-2.5 shrink-0">
+                <button type="button" data-quick-chat="Boa sorte na rodada!"
+                    class="quick-chat-btn px-2 py-1 rounded-lg vip-subtle text-[10px] font-bold text-theme-muted hover:text-amber-400 action-btn">
+                    Boa sorte!
+                </button>
+                <button type="button" data-quick-chat="Jogada tensa na mesa!"
+                    class="quick-chat-btn px-2 py-1 rounded-lg vip-subtle text-[10px] font-bold text-theme-muted hover:text-amber-400 action-btn">
+                    Jogada tensa
+                </button>
+                <button type="button" data-quick-chat="Quase batendo!"
+                    class="quick-chat-btn px-2 py-1 rounded-lg vip-subtle text-[10px] font-bold text-theme-muted hover:text-amber-400 action-btn">
+                    Quase batendo!
+                </button>
+            </div>
+
+            <!-- Messages Scroll Area -->
+            <div id="game-chat-messages" class="clean-scroll flex-1 space-y-2 text-xs pr-1 my-1"></div>
+
+            <!-- Message Composer -->
+            <form id="game-chat-form" class="flex gap-2 pt-2.5 border-t border-[var(--border-subtle)] shrink-0">
+                <input id="game-chat-input" type="text" maxlength="160" placeholder="Escreva para a mesa..."
+                    class="field-control flex-1 rounded-xl px-3 py-2 text-xs">
+                <button id="btn-send-chat" type="submit" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black action-btn shrink-0">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </aside>
+    </main>
+
+    <!-- MODAL: ADMINISTRATOR PANEL -->
+    <div id="modal-admin" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+        <div class="vip-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-shield-halved text-amber-400 text-lg"></i>
+                    <div>
+                        <h3 class="font-black text-base sm:text-lg text-theme-main">Painel do Administrador</h3>
+                        <p class="text-xs text-theme-muted">Gerencie jogadores, senha administrativa e salas ativas</p>
+                    </div>
+                </div>
+                <button id="btn-close-admin" type="button" class="p-2 rounded-xl vip-subtle action-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="clean-scroll p-5 space-y-6 flex-1">
+                <!-- Change Admin Password -->
+                <div class="vip-subtle rounded-2xl p-4 space-y-3">
+                    <h4 class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
+                        <i class="fa-solid fa-key"></i>
+                        <span>Alterar Senha do Administrador</span>
+                    </h4>
+                    <form id="admin-pass-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input id="admin-pass-current" type="password" required placeholder="Senha atual"
+                            class="field-control rounded-xl px-3 py-2 text-xs sm:text-sm">
+                        <input id="admin-pass-new" type="password" required minlength="4" placeholder="Nova senha"
+                            class="field-control rounded-xl px-3 py-2 text-xs sm:text-sm">
+                        <div class="flex gap-2">
+                            <input id="admin-pass-confirm" type="password" required minlength="4" placeholder="Confirmar nova senha"
+                                class="field-control flex-1 rounded-xl px-3 py-2 text-xs sm:text-sm">
+                            <button id="btn-save-admin-pass" type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black action-btn shrink-0">
+                                Salvar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Registered Players List -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-extrabold text-theme-main">Jogadores Cadastrados</h4>
+                        <span id="admin-players-count" class="text-xs font-bold text-amber-400">0</span>
+                    </div>
+                    <div id="admin-players-list" class="space-y-2">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Active Rooms Management -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-extrabold text-theme-main">Salas Ativas</h4>
+                        <span id="admin-rooms-count" class="text-xs font-bold text-amber-400">0</span>
+                    </div>
+                    <div id="admin-rooms-list" class="space-y-2">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: BET ACCEPTANCE PROMPT -->
+    <div id="modal-bet-accept" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="vip-card rounded-3xl w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center gap-2.5 text-amber-400">
+                <i class="fa-brands fa-pix text-2xl"></i>
+                <h3 class="font-black text-lg text-theme-main">Sala com Aposta por Jogador</h3>
+            </div>
+            <p id="bet-accept-description" class="text-sm text-theme-muted leading-relaxed"></p>
+            <div id="bet-accept-pix-list" class="vip-subtle rounded-xl p-3 text-xs space-y-1 max-h-36 clean-scroll"></div>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button id="btn-decline-bet" type="button"
+                    class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold action-btn">
+                    Não Aceitar
+                </button>
+                <button id="btn-accept-bet" type="button"
+                    class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black action-btn">
+                    Aceitar Aposta e Entrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: INSTALL APP (WINDOWS, LINUX, ANDROID, TABLET, IOS) -->
+    <div id="modal-install" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="vip-card rounded-3xl w-full max-w-xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-mobile-screen-button text-emerald-400 text-xl"></i>
+                    <h3 class="font-black text-lg text-theme-main">Instalar Cacheta Online — MESA VIP</h3>
+                </div>
+                <button id="btn-close-install" type="button" class="p-2 rounded-xl vip-subtle action-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-theme-muted">
+                Aplicativo independente, com nome, identificador, ícones e área de funcionamento exclusivos. A instalação não altera nem substitui outros aplicativos.
+            </p>
+
+            <div id="native-install-box" class="hidden vip-subtle rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="text-xs font-semibold text-theme-main">
+                    Instalação direta disponível neste navegador e dispositivo.
+                </div>
+                <button id="btn-trigger-native-install" type="button"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black action-btn shrink-0">
+                    Instalar Agora
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="vip-subtle rounded-2xl p-3.5 space-y-1">
+                    <div class="font-extrabold text-amber-400"><i class="fa-brands fa-windows mr-1"></i>Windows / Linux (Chrome / Edge)</div>
+                    <p class="text-theme-muted">Clique no ícone de instalar na barra de endereço ou no menu do navegador em <strong>Instalar Cacheta Online</strong>.</p>
+                </div>
+                <div class="vip-subtle rounded-2xl p-3.5 space-y-1">
+                    <div class="font-extrabold text-emerald-400"><i class="fa-brands fa-android mr-1"></i>Android & Tablet</div>
+                    <p class="text-theme-muted">Toque no menu <strong>⋮</strong> do navegador e selecione <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
+                </div>
+                <div class="vip-subtle rounded-2xl p-3.5 space-y-1 sm:col-span-2">
+                    <div class="font-extrabold text-sky-400"><i class="fa-brands fa-apple mr-1"></i>iPhone & iPad (iOS / iPadOS)</div>
+                    <p class="text-theme-muted">No Safari (iOS 16.4 ou superior), toque no botão <strong>Compartilhar</strong> (<i class="fa-solid fa-arrow-up-from-bracket"></i>) e depois em <strong>Adicionar à Tela de Início</strong>.</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button id="btn-mark-installed" type="button"
+                    class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black action-btn">
+                    Já instalei — ocultar botão Instalar
+                </button>
+                <button id="btn-dismiss-install" type="button"
+                    class="px-4 py-2 rounded-xl vip-subtle text-xs font-bold action-btn">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: RULES -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="vip-card rounded-3xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
+                <h3 class="font-black text-lg text-theme-main flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-amber-400"></i>
+                    <span>Regras da Cacheta — Mesa VIP</span>
+                </h3>
+                <button id="btn-close-rules" type="button" class="p-2 rounded-xl vip-subtle action-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="clean-scroll p-5 space-y-3 text-xs sm:text-sm text-theme-muted leading-relaxed">
+                <p><strong class="text-theme-main">1. Objetivo:</strong> Formar <strong>3 jogos válidos de 3 cartas</strong> (trincas de mesmo valor com naipes distintos ou sequências de mesmo naipe) e <strong>BATER!</strong>.</p>
+                <p><strong class="text-theme-main">2. Coringa da Vira (Cor Oposta):</strong> A carta virada define o valor do coringa; qualquer carta com o <strong>mesmo valor e cor oposta</strong> (vermelho ↔ preto), independentemente do naipe específico, atua como coringa.</p>
+                <p><strong class="text-theme-main">3. Desistência Inicial (-1 pt) vs Derrota (-2 pts):</strong> Antes da primeira jogada da rodada, você pode desistir perdendo <strong>1 ponto (-1 pt)</strong>. Se disputar a rodada e perder quando outro jogador bater, perde <strong>2 pontos (-2 pts)</strong>.</p>
+                <p><strong class="text-theme-main">4. Organização em 3 × 3 Cartas:</strong> Sua mão é dividida em <strong>Jogo 1</strong>, <strong>Jogo 2</strong> e <strong>Jogo 3</strong> (3 cartas cada), além do espaço de <strong>Sobra / 10ª Carta</strong> para descarte ou ajuste.</p>
+                <p><strong class="text-theme-main">5. Salas e Apostas:</strong> Salas sem partida em andamento fecham automaticamente após <strong>40 minutos</strong>. Salas podem ser livres ou com aposta por jogador via PIX.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ROUND END SUMMARY -->
+    <div id="modal-round-end" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="vip-card rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4">
+            <h3 id="round-end-title" class="font-black text-xl text-amber-400">Fim da Rodada</h3>
+            <p id="round-end-subtitle" class="text-xs sm:text-sm text-theme-muted"></p>
+            <div id="round-end-scores" class="space-y-2 max-h-60 clean-scroll"></div>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button id="btn-round-back-lobby" type="button"
+                    class="px-4 py-2.5 rounded-xl vip-subtle text-xs sm:text-sm font-bold action-btn">
+                    Voltar ao Salão
+                </button>
+                <button id="btn-next-round" type="button"
+                    class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black action-btn">
+                    Próxima Rodada
+                </button>
+            </div>
+        </div>
+    </div>
+
+        <!-- Firebase / Firestore - Cacheta Online -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        const firebaseConfig = {
+          apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
+          authDomain: "cacheta-online-44d18.firebaseapp.com",
+          projectId: "cacheta-online-44d18",
+          storageBucket: "cacheta-online-44d18.firebasestorage.app",
+          messagingSenderId: "277452761060",
+          appId: "1:277452761060:web:72d9ac5771f9ec616049f1"
+        };
+        let db = null;
+        try { db = getFirestore(initializeApp(firebaseConfig)); } catch(e){ console.warn('Firebase indisponivel', e); }
+        window.CachetaFirebase = {
+            async salvarParticipante(player){
+                if(!db) return;
+                try{
+                    await setDoc(doc(collection(db,'participantes'), player.id), {
+                        nome: player.name || '',
+                        apelido: player.nickname || '',
+                        telefone: player.phone || '',
+                        dataNascimento: player.dataNascimento || '',
+                        pixKey: player.pixKey || '',
+                        sala: 'aguardando',
+                        active: player.active !== false,
+                        isAdmin: !!player.isAdmin,
+                        dataCadastro: serverTimestamp(),
+                        atualizadoEm: serverTimestamp()
+                    }, { merge:true });
+                }catch(e){ console.warn('Nao salvou no Firestore:', e); }
+            }
+        };
+    </script>
+<script>
+        /* =====================================================================
+           STORAGE KEYS, CONSTANTS & APPLICATION STATE
+           ===================================================================== */
+        const STORAGE_PREFIX = 'cacheta_vip_v6_';
+        const KEYS = {
+            PLAYERS: STORAGE_PREFIX + 'players',
+            CURRENT_USER: STORAGE_PREFIX + 'current_user',
+            ROOMS: STORAGE_PREFIX + 'rooms',
+            ADMIN_PASS: STORAGE_PREFIX + 'admin_pass',
+            THEME: STORAGE_PREFIX + 'theme',
+            SOUND: STORAGE_PREFIX + 'sound',
+            INSTALLED: STORAGE_PREFIX + 'app_installed',
+        };
+
+        const DEFAULT_ADMIN_PHONE = '(11) 99999-0000';
+        const DEFAULT_ADMIN_PASS = 'Em@122112';
+        const INACTIVITY_LIMIT_MS = 40 * 60 * 1000; // 40 minutes
+
+        const SUITS = ['♠', '♥', '♦', '♣'];
+        const RANKS = [
+            { value: 1, label: 'A' },
+            { value: 2, label: '2' },
+            { value: 3, label: '3' },
+            { value: 4, label: '4' },
+            { value: 5, label: '5' },
+            { value: 6, label: '6' },
+            { value: 7, label: '7' },
+            { value: 8, label: '8' },
+            { value: 9, label: '9' },
+            { value: 10, label: '10' },
+            { value: 11, label: 'J' },
+            { value: 12, label: 'Q' },
+            { value: 13, label: 'K' },
+        ];
+
+        const state = {
+            currentUser: null,
+            activeRoomId: null,
+            selectedInviteIds: new Set(),
+            onlyFavorites: false,
+            deferredInstallPrompt: null,
+            pendingBetRoomId: null,
+            selectedHandCoord: null, // { slot: 0..3, idx: number }
+            dragPayload: null,      // { slot: 0..3, idx: number }
+            soundEnabled: true,
+            chatRetracted: true,
+            unreadChatCount: 0,
+            game: null,
+        };
+
+        let toastTimer = null;
+        let inactivityInterval = null;
+
+        /* =====================================================================
+           UTILITY & FORMATTING HELPERS
+           ===================================================================== */
+        function normalizeDigits(val) {
+            return String(val || '').replace(/\D+/g, '');
+        }
+
+        function formatPhoneBR(val) {
+            const digits = normalizeDigits(val).slice(0, 11);
+            if (digits.length === 0) return '';
+            if (digits.length <= 2) return `(${digits}`;
+            if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+            if (digits.length <= 10) {
+                return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+            }
+            return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+        }
+
+        function resolveNickname(name, nickname) {
+            const cleanNick = String(nickname || '').trim();
+            if (cleanNick) return cleanNick;
+            const first = String(name || '').trim().split(/\s+/)[0];
+            return first || 'Jogador';
+        }
+
+        function getInitials(nameOrNick) {
+            const parts = String(nameOrNick || 'JG').trim().split(/\s+/);
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        function isAdminRecord(user) {
+            if (!user) return false;
+            return normalizeDigits(user.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE) || user.isAdmin === true;
+        }
+
+        function getAdminPassword() {
+            return localStorage.getItem(KEYS.ADMIN_PASS) || DEFAULT_ADMIN_PASS;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg, type = 'info') {
+            const banner = document.getElementById('toast-banner');
+            const textEl = document.getElementById('toast-text');
+            const iconEl = document.getElementById('toast-icon');
+            if (!banner || !textEl || !iconEl) return;
+
+            textEl.textContent = msg;
+            if (type === 'error') {
+                banner.style.borderLeftColor = '#ef4444';
+                iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400 mt-0.5';
+            } else if (type === 'success') {
+                banner.style.borderLeftColor = '#22c55e';
+                iconEl.className = 'fa-solid fa-circle-check text-emerald-400 mt-0.5';
+            } else {
+                banner.style.borderLeftColor = '#f59e0b';
+                iconEl.className = 'fa-solid fa-circle-info text-amber-400 mt-0.5';
+            }
+
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3800);
+        }
+
+        function hideToast() {
+            document.getElementById('toast-banner')?.classList.add('hidden');
+        }
+
+        function openModal(id) {
+            document.getElementById(id)?.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id)?.classList.add('hidden');
+        }
+
+        /* =====================================================================
+           WEB AUDIO SOUND EFFECTS
+           ===================================================================== */
+        function playTone(freq = 520, duration = 0.08, type = 'triangle') {
+            if (!state.soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {
+                // Ignore blocked audio contexts
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            localStorage.setItem(KEYS.SOUND, state.soundEnabled ? '1' : '0');
+            updateSoundIcon();
+            playTone(state.soundEnabled ? 660 : 320, 0.09);
+        }
+
+        function updateSoundIcon() {
+            const icon = document.getElementById('icon-sound');
+            if (!icon) return;
+            icon.className = state.soundEnabled
+                ? 'fa-solid fa-volume-high text-xs sm:text-sm text-amber-400'
+                : 'fa-solid fa-volume-xmark text-xs sm:text-sm text-theme-dim';
+        }
+
+        /* =====================================================================
+           THEME & FULLSCREEN CONTROLS
+           ===================================================================== */
+        function applyTheme(theme) {
+            const valid = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', valid);
+            localStorage.setItem(KEYS.THEME, valid);
+            const icon = document.getElementById('icon-theme');
+            if (icon) {
+                icon.className = valid === 'dark'
+                    ? 'fa-solid fa-sun text-xs sm:text-sm text-amber-400'
+                    : 'fa-solid fa-moon text-xs sm:text-sm text-slate-700';
+            }
+        }
+
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme') || 'dark';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+            playTone(580, 0.06);
+        }
+
+        async function toggleFullscreen() {
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        await document.documentElement.requestFullscreen();
+                    }
+                } else if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                }
+            } catch (err) {
+                showToast('Tela cheia bloqueada neste quadro; use F11 ou o menu do navegador.', 'info');
+            }
+            updateFullscreenIcon();
+        }
+
+        function updateFullscreenIcon() {
+            const icon = document.getElementById('icon-fullscreen');
+            if (!icon) return;
+            icon.className = document.fullscreenElement
+                ? 'fa-solid fa-compress text-xs sm:text-sm text-amber-400'
+                : 'fa-solid fa-expand text-xs sm:text-sm text-theme-muted';
+        }
+
+        /* =====================================================================
+           CACHEta VIP — INSTALAÇÃO PWA MULTIPLATAFORMA
+           Manifesto e Service Worker externos, com escopo restrito à pasta do app.
+           ===================================================================== */
+        const PWA_INSTALLED_KEY = 'cacheta_vip_v6_app_installed_hint';
+
+        async function setupIsolatedManifest() {
+            // O manifesto é um arquivo estático: isso evita URLs Blob temporárias
+            // e permite que Chrome/Edge validem corretamente a instalação PWA.
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                try {
+                    await navigator.serviceWorker.register('./cacheta-vip-sw.js', { scope: './' });
+                } catch (error) {
+                    console.warn('Cacheta VIP: não foi possível registrar o Service Worker.', error);
+                }
+            }
+        }
+
+        function isAppInstalled() {
+            const standaloneDisplay = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+            const iosStandalone = window.navigator.standalone === true;
+            // A marca manual só vale neste navegador; não é usada como prova
+            // de instalação em outros dispositivos ou navegadores.
+            const manuallyDismissed = localStorage.getItem(PWA_INSTALLED_KEY) === '1';
+            return Boolean(standaloneDisplay || iosStandalone || manuallyDismissed);
+        }
+
+        function syncInstallButtonsVisibility() {
+            const hidden = isAppInstalled();
+            document.querySelectorAll('.install-trigger').forEach(btn => {
+                btn.classList.toggle('hidden', hidden);
+            });
+            const nativeBox = document.getElementById('native-install-box');
+            if (nativeBox) nativeBox.classList.toggle('hidden', !state.deferredInstallPrompt);
+            const nativeButton = document.getElementById('btn-trigger-native-install');
+            if (nativeButton) nativeButton.disabled = !state.deferredInstallPrompt;
+        }
+
+        function openInstallModal() {
+            syncInstallButtonsVisibility();
+            openModal('modal-install');
+        }
+
+        async function triggerNativeInstall() {
+            if (!state.deferredInstallPrompt) {
+                showToast('A instalação direta não está disponível neste navegador. Consulte as instruções para seu dispositivo.', 'info');
+                return;
+            }
+            const promptEvent = state.deferredInstallPrompt;
+            state.deferredInstallPrompt = null;
+            try {
+                await promptEvent.prompt();
+                const choice = await promptEvent.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    closeModal('modal-install');
+                    showToast('Cacheta Online — MESA VIP instalado com sucesso!', 'success');
+                }
+            } catch (error) {
+                showToast('Não foi possível concluir a instalação. Use o menu do navegador.', 'info');
+            }
+            syncInstallButtonsVisibility();
+        }
+
+        function markAppAsInstalled() {
+            localStorage.setItem(PWA_INSTALLED_KEY, '1');
+            syncInstallButtonsVisibility();
+            closeModal('modal-install');
+            showToast('O botão de instalação foi ocultado neste navegador.', 'success');
+        }
+
+        /* =====================================================================
+           PLAYERS, FAVORITES, ADMIN & ROOMS PERSISTENCE
+           ===================================================================== */
+        function loadPlayers() {
+            try {
+                const raw = localStorage.getItem(KEYS.PLAYERS);
+                const list = raw ? JSON.parse(raw) : [];
+                return Array.isArray(list) ? list : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function savePlayers(players) {
+            localStorage.setItem(KEYS.PLAYERS, JSON.stringify(players));
+        }
+
+        function ensureDefaultAdminExists() {
+            const players = loadPlayers();
+            const exists = players.some(p => normalizeDigits(p.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE));
+            if (!exists) {
+                players.unshift({
+                    id: 'usr_' + normalizeDigits(DEFAULT_ADMIN_PHONE),
+                    phone: DEFAULT_ADMIN_PHONE,
+                    name: 'Administrador',
+                    nickname: 'Admin VIP',
+                    pixKey: '',
+                    isAdmin: true,
+                    active: true,
+                    favorites: [],
+                    wins: 0,
+                    gamesPlayed: 0,
+                    createdAt: Date.now()
+                });
+                savePlayers(players);
+            }
+        }
+
+        function loadRooms() {
+            try {
+                const raw = localStorage.getItem(KEYS.ROOMS);
+                const list = raw ? JSON.parse(raw) : [];
+                return Array.isArray(list) ? list : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveRooms(rooms) {
+            localStorage.setItem(KEYS.ROOMS, JSON.stringify(rooms));
+        }
+
+        function cleanupExpiredRooms() {
+            const now = Date.now();
+            const rooms = loadRooms();
+            const filtered = rooms.filter(room => {
+                if (!room) return false;
+                if (room.status === 'playing') return true;
+                const lastActivity = room.lastActivityAt || room.createdAt || now;
+                return (now - lastActivity) < INACTIVITY_LIMIT_MS;
+            });
+            if (filtered.length !== rooms.length) {
+                saveRooms(filtered);
+                if (state.activeRoomId && !filtered.some(r => r.id === state.activeRoomId)) {
+                    state.activeRoomId = null;
+                }
+            }
+            return filtered;
+        }
+
+        /* =====================================================================
+           AUTH & ADMIN PASSWORD MANAGEMENT
+           ===================================================================== */
+        function activateAdminLoginPreset() {
+            const phoneInput = document.getElementById('auth-phone');
+            const nameInput = document.getElementById('auth-name');
+            const nickInput = document.getElementById('auth-nickname');
+            const adminBox = document.getElementById('auth-admin-box');
+            const passInput = document.getElementById('auth-admin-pass');
+
+            phoneInput.value = DEFAULT_ADMIN_PHONE;
+            if (!nameInput.value.trim()) nameInput.value = 'Administrador';
+            if (!nickInput.value.trim()) nickInput.value = 'Admin VIP';
+            adminBox.classList.remove('hidden');
+            if (!passInput.value) passInput.value = getAdminPassword();
+            handlePhoneLookup(phoneInput);
+            playTone(620, 0.07);
+        }
+
+        function toggleAuthPassVisibility() {
+            const input = document.getElementById('auth-admin-pass');
+            const icon = document.getElementById('auth-pass-eye');
+            if (!input || !icon) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            icon.className = show ? 'fa-regular fa-eye-slash text-xs' : 'fa-regular fa-eye text-xs';
+        }
+
+        function handlePhoneLookup(input) {
+            input.value = formatPhoneBR(input.value);
+            const digits = normalizeDigits(input.value);
+            const msgEl = document.getElementById('auth-lookup-msg');
+            const badgeEl = document.getElementById('auth-badge');
+            const adminBox = document.getElementById('auth-admin-box');
+
+            if (digits === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
+                adminBox.classList.remove('hidden');
+            } else {
+                adminBox.classList.add('hidden');
+            }
+
+            if (digits.length < 10) {
+                msgEl.textContent = '';
+                badgeEl.classList.add('hidden');
+                return;
+            }
+
+            const found = loadPlayers().find(p => normalizeDigits(p.phone) === digits);
+            badgeEl.classList.remove('hidden');
+
+            if (found) {
+                badgeEl.textContent = isAdminRecord(found) ? 'Admin VIP' : 'Cadastrado';
+                if (found.active === false) {
+                    msgEl.textContent = 'Este cadastro foi desativado pelo Administrador.';
+                    return;
+                }
+                msgEl.textContent = `Cadastro encontrado: ${found.nickname} (${found.name}).`;
+                if (!document.getElementById('auth-name').value.trim()) {
+                    document.getElementById('auth-name').value = found.name || '';
+                }
+                if (!document.getElementById('auth-nickname').value.trim()) {
+                    document.getElementById('auth-nickname').value = found.nickname || '';
+                }
+                if (!document.getElementById('auth-pix').value.trim()) {
+                    document.getElementById('auth-pix').value = found.pixKey || '';
+                }
+                if (isAdminRecord(found)) {
+                    adminBox.classList.remove('hidden');
+                }
+            } else {
+                badgeEl.textContent = 'Novo';
+                msgEl.textContent = 'Novo celular: seu perfil será criado ao entrar.';
+            }
+        }
+
+        function handleAuthSubmit(event) {
+            event.preventDefault();
+            const rawPhone = document.getElementById('auth-phone').value;
+            const digits = normalizeDigits(rawPhone);
+            const name = document.getElementById('auth-name').value.trim();
+            const nicknameInput = document.getElementById('auth-nickname').value.trim();
+            const pixKey = document.getElementById('auth-pix').value.trim();
+            const dataNascimento = (document.getElementById('auth-birth')?.value || '').trim();
+
+            if (digits.length < 10) {
+                showToast('Informe um número de celular válido com DDD.', 'error');
+                return;
+            }
+            if (!name) {
+                showToast('Informe o nome completo.', 'error');
+                return;
+            }
+            if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento)) {
+                showToast('Informe a data de nascimento como DD/MM/AAAA. Ex: 26/02/1978', 'error');
+                return;
+            }
+
+            const formattedPhone = formatPhoneBR(digits);
+            const players = loadPlayers();
+            let player = players.find(p => normalizeDigits(p.phone) === digits);
+
+            if (player && player.active === false) {
+                showToast('Acesso bloqueado: seu cadastro está desativado pelo Administrador.', 'error');
+                return;
+            }
+
+            const isAdminAccount = digits === normalizeDigits(DEFAULT_ADMIN_PHONE) || (player && player.isAdmin);
+            if (isAdminAccount) {
+                const enteredPass = document.getElementById('auth-admin-pass').value;
+                if (enteredPass !== getAdminPassword()) {
+                    document.getElementById('auth-admin-box').classList.remove('hidden');
+                    showToast('Senha do Administrador incorreta.', 'error');
+                    return;
+                }
+            }
+
+            const nickname = resolveNickname(name, nicknameInput);
+
+            if (player) {
+                player.name = name;
+                player.nickname = nickname;
+                player.dataNascimento = dataNascimento;
+                player.pixKey = pixKey;
+                player.phone = formattedPhone;
+                if (isAdminAccount) player.isAdmin = true;
+            } else {
+                player = {
+                    id: 'usr_' + digits,
+                    phone: formattedPhone,
+                    name,
+                    nickname,
+                    pixKey,
+                    dataNascimento,
+                    isAdmin: Boolean(isAdminAccount),
+                    active: true,
+                    favorites: [],
+                    wins: 0,
+                    gamesPlayed: 0,
+                    createdAt: Date.now()
+                };
+                players.push(player);
+            }
+
+            savePlayers(players);
+            if (window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(player);
+            state.currentUser = player;
+            localStorage.setItem(KEYS.CURRENT_USER, player.id);
+
+            playTone(740, 0.1);
+            showToast(`Bem-vindo à Mesa VIP, ${player.nickname}!`, 'success');
+            showView('lobby');
+            renderLobby();
+        }
+
+        function logoutPlayer() {
+            state.currentUser = null;
+            state.activeRoomId = null;
+            state.game = null;
+            localStorage.removeItem(KEYS.CURRENT_USER);
+            showView('auth');
+            showToast('Você saiu da conta.', 'info');
+        }
+
+        function editCurrentUserPix() {
+            if (!state.currentUser) return;
+            const currentPix = state.currentUser.pixKey || '';
+            const updated = window.prompt('Digite sua Chave PIX (e-mail, celular, CPF ou chave aleatória):', currentPix);
+            if (updated === null) return;
+            const trimmed = updated.trim();
+            const players = loadPlayers();
+            const target = players.find(p => p.id === state.currentUser.id);
+            if (target) {
+                target.pixKey = trimmed;
+                savePlayers(players);
+                state.currentUser = target;
+            } else {
+                state.currentUser.pixKey = trimmed;
+            }
+            renderLobby();
+            showToast('Chave PIX atualizada!', 'success');
+        }
+
+        /* =====================================================================
+           ADMINISTRATOR PANEL ACTIONS
+           ===================================================================== */
+        function openAdminPanel() {
+            if (!isAdminRecord(state.currentUser)) {
+                showToast('Acesso restrito ao Administrador.', 'error');
+                return;
+            }
+            renderAdminModal();
+            openModal('modal-admin');
+        }
+
+        function handleChangeAdminPassword(event) {
+            event.preventDefault();
+            if (!isAdminRecord(state.currentUser)) return;
+            const currentInput = document.getElementById('admin-pass-current');
+            const newInput = document.getElementById('admin-pass-new');
+            const confirmInput = document.getElementById('admin-pass-confirm');
+
+            if (currentInput.value !== getAdminPassword()) {
+                showToast('Senha atual incorreta.', 'error');
+                return;
+            }
+            if (newInput.value.length < 4) {
+                showToast('A nova senha deve ter pelo menos 4 caracteres.', 'error');
+                return;
+            }
+            if (newInput.value !== confirmInput.value) {
+                showToast('A confirmação da nova senha não confere.', 'error');
+                return;
+            }
+
+            localStorage.setItem(KEYS.ADMIN_PASS, newInput.value);
+            currentInput.value = '';
+            newInput.value = '';
+            confirmInput.value = '';
+            showToast('Senha do Administrador alterada com sucesso!', 'success');
+        }
+
+        function togglePlayerActive(playerId) {
+            const players = loadPlayers();
+            const player = players.find(p => p.id === playerId);
+            if (!player) return;
+            if (normalizeDigits(player.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
+                showToast('A conta principal do Administrador não pode ser desativada.', 'error');
+                return;
+            }
+            player.active = player.active === false ? true : false;
+            savePlayers(players);
+            renderAdminModal();
+            renderLobby();
+            showToast(`${player.nickname} foi ${player.active ? 'ativado' : 'desativado'}.`, 'info');
+        }
+
+        function deletePlayerRecord(playerId) {
+            const players = loadPlayers();
+            const target = players.find(p => p.id === playerId);
+            if (!target) return;
+            if (normalizeDigits(target.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
+                showToast('A conta principal do Administrador não pode ser excluída.', 'error');
+                return;
+            }
+            const next = players.filter(p => p.id !== playerId);
+            savePlayers(next);
+            state.selectedInviteIds.delete(playerId);
+            renderAdminModal();
+            renderLobby();
+            showToast(`Jogador ${target.nickname} excluído da plataforma.`, 'success');
+        }
+
+        function adminCloseRoom(roomId) {
+            const rooms = loadRooms().filter(r => r.id !== roomId);
+            saveRooms(rooms);
+            if (state.activeRoomId === roomId) {
+                state.activeRoomId = null;
+            }
+            renderAdminModal();
+            renderLobby();
+            showToast('Sala fechada pelo Administrador.', 'info');
+        }
+
+        function renderAdminModal() {
+            const players = loadPlayers();
+            const rooms = cleanupExpiredRooms();
+
+            document.getElementById('admin-players-count').textContent = `${players.length} cadastrado(s)`;
+            document.getElementById('admin-rooms-count').textContent = `${rooms.length} sala(s)`;
+
+            const playersListEl = document.getElementById('admin-players-list');
+            if (!players.length) {
+                playersListEl.innerHTML = `<div class="text-xs text-theme-dim">Nenhum jogador cadastrado.</div>`;
+            } else {
+                playersListEl.innerHTML = players.map(p => {
+                    const isActive = p.active !== false;
+                    const isMainAdmin = normalizeDigits(p.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE);
+                    return `
+                        <div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}</span>
+                                    <span class="text-xs text-theme-muted truncate">(${escapeHtml(p.name)})</span>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isActive ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                                        ${isActive ? 'Ativo' : 'Desativado'}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-theme-dim font-mono mt-0.5">
+                                    ${escapeHtml(p.phone)} ${p.pixKey ? '• PIX: ' + escapeHtml(p.pixKey) : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${!isMainAdmin ? `
+                                    <button type="button" data-admin-toggle="${p.id}"
+                                        class="admin-toggle-btn px-3 py-1.5 rounded-lg ${isActive ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'} text-xs font-bold action-btn">
+                                        ${isActive ? 'Desativar' : 'Ativar'}
+                                    </button>
+                                    <button type="button" data-admin-delete="${p.id}"
+                                        class="admin-delete-btn px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold action-btn">
+                                        Excluir
+                                    </button>
+                                ` : `<span class="text-[11px] text-amber-400 font-bold">Admin Principal</span>`}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const roomsListEl = document.getElementById('admin-rooms-list');
+            if (!rooms.length) {
+                roomsListEl.innerHTML = `<div class="text-xs text-theme-dim">Nenhuma sala ativa no momento.</div>`;
+            } else {
+                roomsListEl.innerHTML = rooms.map(r => `
+                    <div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-black text-xs sm:text-sm text-amber-400">${escapeHtml(r.code)}</span>
+                                <span class="text-xs font-bold text-theme-main">Host: ${escapeHtml(r.hostNickname)}</span>
+                                <span class="text-xs text-theme-muted">• ${r.players.length}/${r.maxPlayers} jog.</span>
+                            </div>
+                            <div class="text-[11px] text-theme-dim mt-0.5">
+                                ${formatRemainingRoomTime(r)}
+                            </div>
+                        </div>
+                        <button type="button" data-admin-close-room="${r.id}"
+                            class="admin-close-room-btn px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold action-btn">
+                            Fechar Sala
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        /* =====================================================================
+           ROOMS, BETS, 40-MINUTE EXPIRY, FAVORITES & WHATSAPP INVITES
+           ===================================================================== */
+        function generateRoomCode() {
+            const existing = new Set(loadRooms().map(r => r.code));
+            let code = '';
+            do {
+                const num = Math.floor(1000 + Math.random() * 9000);
+                code = `CACH-${num}`;
+            } while (existing.has(code));
+            return code;
+        }
+
+        function toggleBetAmountField() {
+            const mode = document.getElementById('create-bet-mode')?.value;
+            const wrapper = document.getElementById('bet-amount-wrapper');
+            if (wrapper) {
+                wrapper.classList.toggle('hidden', mode !== 'paid');
+            }
+        }
+
+        function formatRemainingRoomTime(room) {
+            if (room.status === 'playing') return 'Partida em andamento';
+            const elapsed = Date.now() - (room.lastActivityAt || room.createdAt || Date.now());
+            const remMs = Math.max(0, INACTIVITY_LIMIT_MS - elapsed);
+            const mins = Math.ceil(remMs / 60000);
+            return `Fecha sem jogo em ${mins} min`;
+        }
+
+        function handleCreateRoom() {
+            if (!state.currentUser) return;
+            const rooms = cleanupExpiredRooms();
+            const maxPlayers = parseInt(document.getElementById('create-max-players').value, 10) || 4;
+            const startPoints = parseInt(document.getElementById('create-start-points').value, 10) || 10;
+            const wildcardMode = document.getElementById('create-wildcard-mode').value || 'vira_opposite';
+            const betMode = document.getElementById('create-bet-mode').value || 'none';
+            const rawBetVal = parseFloat(document.getElementById('create-bet-amount').value);
+            const betAmount = betMode === 'paid' ? Math.max(1, isNaN(rawBetVal) ? 10 : rawBetVal) : 0;
+
+            const code = generateRoomCode();
+            const newRoom = {
+                id: 'room_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                code,
+                hostId: state.currentUser.id,
+                hostNickname: state.currentUser.nickname,
+                maxPlayers,
+                startPoints,
+                wildcardMode,
+                betMode,
+                betAmount,
+                status: 'waiting',
+                createdAt: Date.now(),
+                lastActivityAt: Date.now(),
+                players: [
+                    {
+                        id: state.currentUser.id,
+                        name: state.currentUser.name,
+                        nickname: state.currentUser.nickname,
+                        phone: state.currentUser.phone,
+                        pixKey: state.currentUser.pixKey || '',
+                        isBot: false,
+                        acceptedBet: true
+                    }
+                ]
+            };
+
+            rooms.unshift(newRoom);
+            saveRooms(rooms);
+            state.activeRoomId = newRoom.id;
+            document.getElementById('preview-room-code').textContent = generateRoomCode();
+            playTone(680, 0.09);
+            renderLobby();
+            showToast(`Sala ${code} criada! Convide jogadores ou adicione bots.`, 'success');
+        }
+
+        function handleJoinRoomByInput() {
+            const codeInput = document.getElementById('join-room-code');
+            const code = String(codeInput.value || '').trim().toUpperCase();
+            if (!code) {
+                showToast('Digite o código da sala (ex: CACH-1234).', 'error');
+                return;
+            }
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.code.toUpperCase() === code);
+            if (!room) {
+                showToast('Sala não encontrada ou expirada após 40 minutos sem jogo.', 'error');
+                return;
+            }
+            requestEnterRoom(room.id);
+        }
+
+        function requestEnterRoom(roomId) {
+            if (!state.currentUser) return;
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.id === roomId);
+            if (!room) {
+                showToast('Sala indisponível.', 'error');
+                renderLobby();
+                return;
+            }
+
+            const alreadyIn = room.players.some(p => p.id === state.currentUser.id);
+            if (!alreadyIn && room.players.length >= room.maxPlayers) {
+                showToast('Esta sala já atingiu o limite de jogadores.', 'error');
+                return;
+            }
+
+            if (room.betMode === 'paid' && !alreadyIn) {
+                state.pendingBetRoomId = room.id;
+                const descEl = document.getElementById('bet-accept-description');
+                const pixListEl = document.getElementById('bet-accept-pix-list');
+                descEl.innerHTML = `A sala <strong>${escapeHtml(room.code)}</strong> possui aposta de <strong>R$ ${room.betAmount.toFixed(2)} por jogador</strong>. Você aceita o valor da aposta para entrar na sala?`;
+
+                pixListEl.innerHTML = room.players.map(p =>
+                    `<div><strong class="text-theme-main">${escapeHtml(p.nickname)}</strong> — PIX: <span class="font-mono text-emerald-400">${escapeHtml(p.pixKey || 'Não informado')}</span></div>`
+                ).join('');
+
+                openModal('modal-bet-accept');
+                return;
+            }
+
+            finalizeEnterRoom(room.id, true);
+        }
+
+        function acceptBetRoom() {
+            const id = state.pendingBetRoomId;
+            state.pendingBetRoomId = null;
+            closeModal('modal-bet-accept');
+            if (id) finalizeEnterRoom(id, true);
+        }
+
+        function declineBetRoom() {
+            state.pendingBetRoomId = null;
+            closeModal('modal-bet-accept');
+            showToast('Você recusou a aposta e não entrou na sala.', 'info');
+        }
+
+        function finalizeEnterRoom(roomId, acceptedBet) {
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.id === roomId);
+            if (!room) return;
+
+            const exists = room.players.some(p => p.id === state.currentUser.id);
+            if (!exists) {
+                room.players.push({
+                    id: state.currentUser.id,
+                    name: state.currentUser.name,
+                    nickname: state.currentUser.nickname,
+                    phone: state.currentUser.phone,
+                    pixKey: state.currentUser.pixKey || '',
+                    isBot: false,
+                    acceptedBet
+                });
+            }
+            room.lastActivityAt = Date.now();
+            saveRooms(rooms);
+            state.activeRoomId = room.id;
+            playTone(620, 0.08);
+            renderLobby();
+            showToast(`Você entrou na sala ${room.code}!`, 'success');
+        }
+
+        function addBotToActiveRoom() {
+            if (!state.activeRoomId) return;
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.id === state.activeRoomId);
+            if (!room) return;
+            if (room.players.length >= room.maxPlayers) {
+                showToast('A sala já está cheia.', 'error');
+                return;
+            }
+
+            const botNames = ['Bot Tião', 'Bot Dona Clara', 'Bot Zé da Praça', 'Bot Beto', 'Bot Nina'];
+            const usedNames = new Set(room.players.map(p => p.nickname));
+            const availableName = botNames.find(n => !usedNames.has(n)) || `Bot ${room.players.length + 1}`;
+
+            room.players.push({
+                id: 'bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                name: availableName,
+                nickname: availableName,
+                phone: '(00) 00000-0000',
+                pixKey: '',
+                isBot: true,
+                acceptedBet: true
+            });
+            room.lastActivityAt = Date.now();
+            saveRooms(rooms);
+            playTone(540, 0.07);
+            renderLobby();
+        }
+
+        function copyActiveRoomCode() {
+            const room = cleanupExpiredRooms().find(r => r.id === state.activeRoomId);
+            if (!room) return;
+            copyTextSafe(room.code);
+            showToast(`Código ${room.code} copiado!`, 'success');
+        }
+
+        function copyTextSafe(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (e) {
+                // Ignore copy errors
+            }
+        }
+
+        function getCurrentUserFavoriteIds() {
+            if (!state.currentUser) return [];
+            const players = loadPlayers();
+            const me = players.find(p => p.id === state.currentUser.id);
+            return Array.isArray(me?.favorites) ? me.favorites : [];
+        }
+
+        function toggleFavoritePlayer(targetPlayerId) {
+            if (!state.currentUser) return;
+            const players = loadPlayers();
+            const me = players.find(p => p.id === state.currentUser.id);
+            if (!me) return;
+            if (!Array.isArray(me.favorites)) me.favorites = [];
+
+            const idx = me.favorites.indexOf(targetPlayerId);
+            if (idx >= 0) {
+                me.favorites.splice(idx, 1);
+                showToast('Removido dos favoritos.', 'info');
+            } else {
+                me.favorites.push(targetPlayerId);
+                showToast('Adicionado aos favoritos!', 'success');
+            }
+            savePlayers(players);
+            state.currentUser = me;
+            playTone(720, 0.06);
+            renderInvitePlayersList();
+        }
+
+        function toggleFavoritesFilter() {
+            state.onlyFavorites = !state.onlyFavorites;
+            const btn = document.getElementById('btn-filter-favorites');
+            if (btn) {
+                if (state.onlyFavorites) {
+                    btn.classList.remove('vip-subtle');
+                    btn.classList.add('bg-amber-500', 'text-slate-950');
+                } else {
+                    btn.classList.add('vip-subtle');
+                    btn.classList.remove('bg-amber-500', 'text-slate-950');
+                }
+            }
+            renderInvitePlayersList();
+        }
+
+        function toggleInviteSelection(playerId) {
+            if (state.selectedInviteIds.has(playerId)) {
+                state.selectedInviteIds.delete(playerId);
+            } else {
+                state.selectedInviteIds.add(playerId);
+            }
+            updateSelectedInviteCount();
+        }
+
+        function getFilteredInvitePlayers() {
+            const q = String(document.getElementById('invite-search')?.value || '').trim().toLowerCase();
+            const favSet = new Set(getCurrentUserFavoriteIds());
+            const all = loadPlayers().filter(p => !state.currentUser || p.id !== state.currentUser.id);
+
+            return all.filter(p => {
+                if (state.onlyFavorites && !favSet.has(p.id)) return false;
+                if (!q) return true;
+                return (
+                    String(p.name || '').toLowerCase().includes(q) ||
+                    String(p.nickname || '').toLowerCase().includes(q) ||
+                    normalizeDigits(p.phone).includes(normalizeDigits(q))
+                );
+            });
+        }
+
+        function selectAllVisibleInvitees(select) {
+            const visible = getFilteredInvitePlayers();
+            visible.forEach(p => {
+                if (select) state.selectedInviteIds.add(p.id);
+                else state.selectedInviteIds.delete(p.id);
+            });
+            renderInvitePlayersList();
+        }
+
+        function clearSelectedInvitees() {
+            state.selectedInviteIds.clear();
+            renderInvitePlayersList();
+        }
+
+        function updateSelectedInviteCount() {
+            const el = document.getElementById('selected-invite-count');
+            if (el) {
+                el.textContent = `${state.selectedInviteIds.size} selecionado(s)`;
+            }
+        }
+
+        function renderInvitePlayersList() {
+            const listEl = document.getElementById('invite-players-list');
+            if (!listEl) return;
+
+            const players = getFilteredInvitePlayers();
+            const favSet = new Set(getCurrentUserFavoriteIds());
+            updateSelectedInviteCount();
+
+            if (!players.length) {
+                listEl.innerHTML = `<div class="text-xs text-theme-dim py-4 text-center">
+                    ${state.onlyFavorites ? 'Nenhum jogador favorito encontrado. Clique na estrela ★ para favoritar.' : 'Nenhum outro jogador cadastrado.'}
+                </div>`;
+                return;
+            }
+
+            listEl.innerHTML = players.map(p => {
+                const isFav = favSet.has(p.id);
+                const checked = state.selectedInviteIds.has(p.id) ? 'checked' : '';
+                return `
+                    <div class="vip-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                        <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                            <input type="checkbox" data-invite-check="${p.id}" ${checked}
+                                class="invite-check-input w-4 h-4 rounded accent-amber-500 cursor-pointer shrink-0">
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold text-theme-main truncate">
+                                    ${escapeHtml(p.nickname)} <span class="text-xs font-normal text-theme-muted">(${escapeHtml(p.name)})</span>
+                                </div>
+                                <div class="text-[11px] text-theme-dim font-mono">${escapeHtml(p.phone)}</div>
+                            </div>
+                        </label>
+                        <button type="button" data-fav-id="${p.id}" title="Favoritar jogador"
+                            class="fav-star-btn p-1.5 rounded-lg action-btn shrink-0">
+                            <i class="${isFav ? 'fa-solid text-amber-400' : 'fa-regular text-theme-dim'} fa-star text-sm"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function sendWhatsAppInvites() {
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.id === state.activeRoomId);
+            if (!room) {
+                showToast('Crie ou selecione uma sala antes de enviar o convite pelo WhatsApp.', 'error');
+                return;
+            }
+            if (state.selectedInviteIds.size === 0) {
+                showToast('Selecione pelo menos um jogador cadastrado na lista.', 'error');
+                return;
+            }
+
+            const allPlayers = loadPlayers();
+            const selected = allPlayers.filter(p => state.selectedInviteIds.has(p.id));
+            const firstSelected = selected[0];
+            const digits = firstSelected ? normalizeDigits(firstSelected.phone) : '';
+            const waPhone = digits.length >= 10 ? (digits.startsWith('55') ? digits : '55' + digits) : '';
+
+            const joinUrl = `${window.location.origin}${window.location.pathname}?sala=${encodeURIComponent(room.code)}`;
+            const betText = room.betMode === 'paid'
+                ? `Aposta: R$ ${room.betAmount.toFixed(2)} por jogador (PIX)`
+                : 'Sem aposta em dinheiro';
+
+            const message = [
+                `♠ *Cacheta Online — MESA VIP*`,
+                `${state.currentUser.nickname} convidou você para jogar!`,
+                `• Código da Sala: *${room.code}*`,
+                `• Pontos iniciais: ${room.startPoints} pts | ${betText}`,
+                `• Acessar: ${joinUrl}`
+            ].join('\n');
+
+            const waUrl = waPhone
+                ? `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`
+                : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            showToast(`Convite preparado para ${selected.length} jogador(es) no WhatsApp.`, 'success');
+        }
+
+        function renderLobby() {
+            if (!state.currentUser) return;
+            const rooms = cleanupExpiredRooms();
+            const me = state.currentUser;
+
+            document.getElementById('lobby-avatar').textContent = getInitials(me.nickname);
+            document.getElementById('lobby-nickname').textContent = me.nickname;
+            document.getElementById('lobby-fullname').textContent = me.name;
+            document.getElementById('lobby-phone').textContent = me.phone;
+            document.getElementById('lobby-pix-display').textContent = me.pixKey ? me.pixKey : 'Sem chave PIX';
+            document.getElementById('lobby-stats').textContent = `${me.wins || 0} vitórias • ${me.gamesPlayed || 0} jogos`;
+            document.getElementById('lobby-admin-badge').classList.toggle('hidden', !isAdminRecord(me));
+
+            const previewCodeEl = document.getElementById('preview-room-code');
+            if (previewCodeEl && !previewCodeEl.textContent.startsWith('CACH-')) {
+                previewCodeEl.textContent = generateRoomCode();
+            }
+
+            // Available Rooms List
+            const roomsListEl = document.getElementById('available-rooms-list');
+            if (!rooms.length) {
+                roomsListEl.innerHTML = `<div class="text-xs text-theme-dim py-4 text-center">Nenhuma sala disponível no momento.</div>`;
+            } else {
+                roomsListEl.innerHTML = rooms.map(r => {
+                    const betBadge = r.betMode === 'paid'
+                        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold">R$ ${r.betAmount.toFixed(2)}/jog</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 text-[10px] font-extrabold">Livre</span>`;
+
+                    return `
+                        <div class="vip-subtle rounded-xl p-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono font-black text-xs sm:text-sm text-amber-400">${escapeHtml(r.code)}</span>
+                                    ${betBadge}
+                                    <span class="text-xs font-bold text-theme-main">${r.players.length}/${r.maxPlayers} jog.</span>
+                                </div>
+                                <div class="text-[11px] text-theme-muted mt-0.5 truncate">
+                                    Host: ${escapeHtml(r.hostNickname)} • ${r.startPoints} pts • ${formatRemainingRoomTime(r)}
+                                </div>
+                            </div>
+                            <button type="button" data-enter-room="${r.id}"
+                                class="enter-room-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold action-btn shrink-0">
+                                Entrar
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Active Room Box
+            const activeRoom = rooms.find(r => r.id === state.activeRoomId) || null;
+            const codeEl = document.getElementById('active-room-code');
+            const metaEl = document.getElementById('active-room-meta');
+            const playersBox = document.getElementById('active-room-players');
+            const copyBtn = document.getElementById('btn-copy-code');
+            const botBtn = document.getElementById('btn-add-bot');
+            const startBtn = document.getElementById('btn-start-match');
+
+            if (!activeRoom) {
+                codeEl.textContent = 'NENHUMA';
+                metaEl.textContent = 'Crie ou entre em uma sala';
+                playersBox.innerHTML = `<div class="text-xs text-theme-dim py-2">Nenhuma sala selecionada.</div>`;
+                copyBtn.disabled = true;
+                botBtn.disabled = true;
+                startBtn.disabled = true;
+            } else {
+                codeEl.textContent = activeRoom.code;
+                const betLabel = activeRoom.betMode === 'paid'
+                    ? `Aposta R$ ${activeRoom.betAmount.toFixed(2)}`
+                    : 'Sem aposta';
+                metaEl.innerHTML = `${activeRoom.startPoints} pts • ${betLabel}<br><span class="text-[11px] text-theme-dim">${formatRemainingRoomTime(activeRoom)}</span>`;
+                copyBtn.disabled = false;
+                botBtn.disabled = activeRoom.players.length >= activeRoom.maxPlayers;
+                startBtn.disabled = activeRoom.players.length < 2;
+
+                playersBox.innerHTML = activeRoom.players.map(p => `
+                    <div class="vip-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fa-solid ${p.isBot ? 'fa-robot text-sky-400' : 'fa-user text-amber-400'}"></i>
+                            <span class="font-bold text-theme-main truncate">${escapeHtml(p.nickname)}</span>
+                        </div>
+                        <span class="text-[11px] text-theme-dim font-mono truncate">${p.isBot ? 'BOT' : escapeHtml(p.phone)}</span>
+                    </div>
+                `).join('');
+            }
+
+            renderInvitePlayersList();
+        }
+
+        /* =====================================================================
+           CACHETA DECK, WILDCARD (OPPOSITE COLOR) & MELD VALIDATION
+           ===================================================================== */
+        function getSuitColor(suit) {
+            return (suit === '♥' || suit === '♦') ? 'red' : 'black';
+        }
+
+        function createDoubleDeck() {
+            const deck = [];
+            let seq = 1;
+            for (let d = 0; d < 2; d++) {
+                for (const suit of SUITS) {
+                    for (const r of RANKS) {
+                        deck.push({
+                            id: `c_${d}_${suit}_${r.value}_${seq++}`,
+                            suit,
+                            rank: r.value,
+                            label: r.label,
+                            color: getSuitColor(suit)
+                        });
+                    }
+                }
+            }
+            return shuffleArray(deck);
+        }
+
+        function shuffleArray(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function isWildcard(card, game) {
+            if (!card || !game) return false;
+            if (game.wildcardMode === 'jokers') {
+                return card.label === 'JOKER';
+            }
+            if (!game.viraCard) return false;
+            const oppositeColor = game.viraCard.color === 'red' ? 'black' : 'red';
+            return card.rank === game.viraCard.rank && card.color === oppositeColor;
+        }
+
+        function isValidThreeCardMeld(cards, game) {
+            if (!Array.isArray(cards) || cards.length !== 3) return false;
+            const wilds = cards.filter(c => isWildcard(c, game));
+            const normals = cards.filter(c => !isWildcard(c, game));
+
+            if (wilds.length === 3) return true;
+
+            // Trinca: same rank, distinct suits
+            const allSameRank = normals.every(c => c.rank === normals[0].rank);
+            const suitsSet = new Set(normals.map(c => c.suit));
+            if (allSameRank && suitsSet.size === normals.length) {
+                return true;
+            }
+
+            // Sequência: same suit, consecutive ranks
+            const allSameSuit = normals.every(c => c.suit === normals[0].suit);
+            if (allSameSuit) {
+                const ranks = normals.map(c => c.rank).sort((a, b) => a - b);
+                const hasDupRank = new Set(ranks).size !== ranks.length;
+                if (!hasDupRank) {
+                    const span = ranks[ranks.length - 1] - ranks[0];
+                    if (span <= 2) return true;
+                    if (ranks.includes(1)) {
+                        const aceHigh = normals.map(c => c.rank === 1 ? 14 : c.rank).sort((a, b) => a - b);
+                        if (new Set(aceHigh).size === aceHigh.length && (aceHigh[aceHigh.length - 1] - aceHigh[0]) <= 2) {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /* =====================================================================
+           MATCH LIFECYCLE, INITIAL SURRENDER (-1 PT) & TURNS (-2 PT LOSS)
+           ===================================================================== */
+        function startQuickSoloMatch() {
+            if (!state.currentUser) return;
+            const botNames = ['Bot Tião', 'Bot Dona Clara', 'Bot Zé da Praça'];
+            const players = [
+                {
+                    id: state.currentUser.id,
+                    name: state.currentUser.name,
+                    nickname: state.currentUser.nickname,
+                    phone: state.currentUser.phone,
+                    pixKey: state.currentUser.pixKey || '',
+                    isBot: false,
+                    points: 10,
+                    surrendered: false,
+                    slots: [[], [], [], []]
+                },
+                ...botNames.map((bn, idx) => ({
+                    id: 'quick_bot_' + idx + '_' + Date.now(),
+                    name: bn,
+                    nickname: bn,
+                    phone: '(00) 00000-0000',
+                    pixKey: '',
+                    isBot: true,
+                    points: 10,
+                    surrendered: false,
+                    slots: [[], [], [], []]
+                }))
+            ];
+
+            state.game = {
+                roomId: null,
+                code: 'RAPIDA',
+                startPoints: 10,
+                wildcardMode: 'vira_opposite',
+                betMode: 'none',
+                betAmount: 0,
+                roundNumber: 1,
+                firstPlayMade: false,
+                turnPhase: 'draw',
+                turnIndex: 0,
+                deck: [],
+                discard: [],
+                viraCard: null,
+                players,
+                chat: []
+            };
+
+            state.chatRetracted = true;
+            state.unreadChatCount = 0;
+            showView('game');
+            setupRound(1);
+        }
+
+        function startMatchFromRoom() {
+            const rooms = cleanupExpiredRooms();
+            const room = rooms.find(r => r.id === state.activeRoomId);
+            if (!room || room.players.length < 2) {
+                showToast('Adicione pelo menos 2 jogadores na sala para iniciar.', 'error');
+                return;
+            }
+
+            room.status = 'playing';
+            room.lastActivityAt = Date.now();
+            saveRooms(rooms);
+
+            const players = room.players.map(p => ({
+                id: p.id,
+                name: p.name,
+                nickname: p.nickname,
+                phone: p.phone,
+                pixKey: p.pixKey || '',
+                isBot: Boolean(p.isBot),
+                points: room.startPoints,
+                surrendered: false,
+                slots: [[], [], [], []]
+            }));
+
+            state.game = {
+                roomId: room.id,
+                code: room.code,
+                startPoints: room.startPoints,
+                wildcardMode: room.wildcardMode,
+                betMode: room.betMode,
+                betAmount: room.betAmount,
+                roundNumber: 1,
+                firstPlayMade: false,
+                turnPhase: 'draw',
+                turnIndex: 0,
+                deck: [],
+                discard: [],
+                viraCard: null,
+                players,
+                chat: []
+            };
+
+            state.chatRetracted = true;
+            state.unreadChatCount = 0;
+            playTone(760, 0.12);
+            showView('game');
+            setupRound(1);
+        }
+
+        function setupRound(roundNum) {
+            const g = state.game;
+            if (!g) return;
+
+            g.roundNumber = roundNum;
+            g.firstPlayMade = false;
+            g.turnPhase = 'draw';
+            state.selectedHandCoord = null;
+
+            const activePlayers = g.players.filter(p => p.points > 0);
+            if (activePlayers.length <= 1) {
+                endMatch(activePlayers[0] || g.players[0]);
+                return;
+            }
+
+            const deck = createDoubleDeck();
+            g.viraCard = g.wildcardMode === 'vira_opposite' ? deck.pop() : null;
+            g.discard = [deck.pop()];
+
+            g.players.forEach(p => {
+                p.surrendered = p.points <= 0;
+                p.slots = [[], [], [], []];
+                if (!p.surrendered) {
+                    const dealt = deck.splice(0, 9);
+                    p.slots[0] = dealt.slice(0, 3);
+                    p.slots[1] = dealt.slice(3, 6);
+                    p.slots[2] = dealt.slice(6, 9);
+                }
+            });
+
+            g.deck = deck;
+
+            // Bots decide initial surrender (-1 pt) before first play
+            g.players.forEach(p => {
+                if (p.isBot && !p.surrendered) {
+                    const hand = getPlayerAllCards(p);
+                    const wildCount = hand.filter(c => isWildcard(c, g)).length;
+                    if (wildCount === 0 && Math.random() < 0.14) {
+                        p.surrendered = true;
+                        p.points = Math.max(0, p.points - 1);
+                        addChatMessage('Sistema', `${p.nickname} desistiu no início da rodada (-1 pt).`, true);
+                    }
+                }
+            });
+
+            const firstActiveIdx = g.players.findIndex(p => !p.surrendered && p.points > 0);
+            g.turnIndex = firstActiveIdx >= 0 ? firstActiveIdx : 0;
+
+            playTone(580, 0.08);
+            renderGame();
+
+            const human = getHumanPlayer();
+            if (human && !human.surrendered && human.points > 0 && !g.firstPlayMade) {
+                document.getElementById('surrender-decision-box').classList.remove('hidden');
+            } else {
+                document.getElementById('surrender-decision-box').classList.add('hidden');
+                scheduleBotTurnIfNeeded();
+            }
+        }
+
+        function humanSurrenderInitial() {
+            const g = state.game;
+            const human = getHumanPlayer();
+            if (!g || !human || g.firstPlayMade || human.surrendered) return;
+
+            human.surrendered = true;
+            human.points = Math.max(0, human.points - 1);
+            document.getElementById('surrender-decision-box').classList.add('hidden');
+            addChatMessage('Sistema', `${human.nickname} desistiu no início (-1 pt).`, true);
+            playTone(340, 0.12);
+            showToast('Você desistiu antes da 1ª jogada e perdeu apenas 1 ponto (-1 pt).', 'info');
+
+            checkSingleRemainingPlayerOrAdvance();
+            renderGame();
+        }
+
+        function humanKeepInitialHand() {
+            document.getElementById('surrender-decision-box').classList.add('hidden');
+            playTone(620, 0.07);
+            renderGame();
+            scheduleBotTurnIfNeeded();
+        }
+
+        function getHumanPlayer() {
+            if (!state.game || !state.currentUser) return null;
+            return state.game.players.find(p => p.id === state.currentUser.id && !p.isBot) || null;
+        }
+
+        function getPlayerAllCards(player) {
+            return [...player.slots[0], ...player.slots[1], ...player.slots[2], ...player.slots[3]];
+        }
+
+        function insertCardIntoPlayerSlots(player, card) {
+            for (let i = 0; i < 3; i++) {
+                if (player.slots[i].length < 3) {
+                    player.slots[i].push(card);
+                    return;
+                }
+            }
+            player.slots[3].push(card);
+        }
+
+        function humanDrawFromDeck() {
+            const g = state.game;
+            const human = getHumanPlayer();
+            if (!g || !human || human.surrendered) return;
+            if (g.players[g.turnIndex].id !== human.id || g.turnPhase !== 'draw') {
+                showToast('Aguarde a sua vez de comprar.', 'error');
+                return;
+            }
+            if (g.deck.length === 0) {
+                reshuffleDiscardIntoDeck(g);
+            }
+            const card = g.deck.pop();
+            if (!card) return;
+
+            g.firstPlayMade = true;
+            document.getElementById('surrender-decision-box').classList.add('hidden');
+            insertCardIntoPlayerSlots(human, card);
+            g.turnPhase = 'discard';
+            playTone(640, 0.07);
+            renderGame();
+        }
+
+        function humanDrawFromDiscard() {
+            const g = state.game;
+            const human = getHumanPlayer();
+            if (!g || !human || human.surrendered) return;
+            if (g.players[g.turnIndex].id !== human.id || g.turnPhase !== 'draw') {
+                showToast('Aguarde a sua vez de comprar.', 'error');
+                return;
+            }
+            if (!g.discard.length) {
+                showToast('O lixo está vazio.', 'error');
+                return;
+            }
+            const card = g.discard.pop();
+            g.firstPlayMade = true;
+            document.getElementById('surrender-decision-box').classList.add('hidden');
+            insertCardIntoPlayerSlots(human, card);
+            g.turnPhase = 'discard';
+            playTone(680, 0.07);
+            renderGame();
+        }
+
+        function reshuffleDiscardIntoDeck(g) {
+            if (g.discard.length <= 1) return;
+            const top = g.discard.pop();
+            g.deck = shuffleArray(g.discard);
+            g.discard = [top];
+        }
+
+        function handleHandCardClick(slotIdx, cardIdx) {
+            const human = getHumanPlayer();
+            if (!human) return;
+
+            const coord = { slot: slotIdx, idx: cardIdx };
+            if (!state.selectedHandCoord) {
+                state.selectedHandCoord = coord;
+                playTone(500, 0.05);
+                renderGame();
+                return;
+            }
+
+            if (state.selectedHandCoord.slot === slotIdx && state.selectedHandCoord.idx === cardIdx) {
+                state.selectedHandCoord = null;
+                renderGame();
+                return;
+            }
+
+            swapCardsBetweenCoords(human, state.selectedHandCoord, coord);
+            state.selectedHandCoord = null;
+            playTone(580, 0.06);
+            renderGame();
+        }
+
+        function swapCardsBetweenCoords(player, a, b) {
+            const listA = player.slots[a.slot];
+            const listB = player.slots[b.slot];
+            if (!listA || !listB || !listA[a.idx] || !listB[b.idx]) return;
+            const temp = listA[a.idx];
+            listA[a.idx] = listB[b.idx];
+            listB[b.idx] = temp;
+        }
+
+        function dropCardOnSlot(targetSlotIdx) {
+            const human = getHumanPlayer();
+            if (!human || !state.dragPayload) return;
+            const { slot: fromSlot, idx: fromIdx } = state.dragPayload;
+            state.dragPayload = null;
+
+            if (fromSlot === targetSlotIdx) return;
+            const sourceList = human.slots[fromSlot];
+            const targetList = human.slots[targetSlotIdx];
+            if (!sourceList || !targetList || !sourceList[fromIdx]) return;
+
+            if (targetSlotIdx < 3 && targetList.length >= 3) {
+                const temp = targetList[2];
+                targetList[2] = sourceList[fromIdx];
+                sourceList[fromIdx] = temp;
+            } else {
+                const [moved] = sourceList.splice(fromIdx, 1);
+                targetList.push(moved);
+            }
+
+            state.selectedHandCoord = null;
+            playTone(560, 0.06);
+            renderGame();
+        }
+
+        function autoGroupHandSlots() {
+            const human = getHumanPlayer();
+            if (!human) return;
+            const all = getPlayerAllCards(human);
+            human.slots = [[], [], [], []];
+            all.forEach(c => insertCardIntoPlayerSlots(human, c));
+            state.selectedHandCoord = null;
+            playTone(650, 0.07);
+            renderGame();
+            showToast('Cartas organizadas em grupos de 3.', 'info');
+        }
+
+        function sortHandBy(mode) {
+            const human = getHumanPlayer();
+            if (!human) return;
+            const all = getPlayerAllCards(human);
+            all.sort((a, b) => {
+                if (mode === 'suit') {
+                    const sDiff = SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+                    return sDiff !== 0 ? sDiff : a.rank - b.rank;
+                }
+                const rDiff = a.rank - b.rank;
+                return rDiff !== 0 ? rDiff : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+            });
+            human.slots = [[], [], [], []];
+            all.forEach(c => insertCardIntoPlayerSlots(human, c));
+            state.selectedHandCoord = null;
+            playTone(600, 0.06);
+            renderGame();
+        }
+
+        function humanDiscardSelected() {
+            const g = state.game;
+            const human = getHumanPlayer();
+            if (!g || !human || human.surrendered) return;
+            if (g.players[g.turnIndex].id !== human.id || g.turnPhase !== 'discard') {
+                showToast('Compre uma carta antes de descartar.', 'error');
+                return;
+            }
+            if (!state.selectedHandCoord) {
+                showToast('Selecione uma carta na mão para descartar.', 'error');
+                return;
+            }
+
+            const { slot, idx } = state.selectedHandCoord;
+            const list = human.slots[slot];
+            if (!list || !list[idx]) return;
+
+            const [discarded] = list.splice(idx, 1);
+            g.discard.push(discarded);
+            g.firstPlayMade = true;
+            state.selectedHandCoord = null;
+            g.turnPhase = 'draw';
+
+            rebalanceSlotsAfterDiscard(human);
+
+            playTone(460, 0.08);
+            advanceTurnAndRender();
+        }
+
+        function rebalanceSlotsAfterDiscard(player) {
+            const all = getPlayerAllCards(player);
+            if (all.length <= 9) {
+                player.slots = [[], [], [], []];
+                all.forEach(c => insertCardIntoPlayerSlots(player, c));
+            }
+        }
+
+        function canPlayerBater(player, game) {
+            if (!player || player.surrendered) return false;
+            const totalCards = getPlayerAllCards(player).length;
+            if (totalCards !== 9) return false;
+            return (
+                isValidThreeCardMeld(player.slots[0], game) &&
+                isValidThreeCardMeld(player.slots[1], game) &&
+                isValidThreeCardMeld(player.slots[2], game)
+            );
+        }
+
+        function humanAttemptBater() {
+            const g = state.game;
+            const human = getHumanPlayer();
+            if (!g || !human || human.surrendered) return;
+
+            if (!canPlayerBater(human, g)) {
+                showToast('Para bater, você precisa ter 9 cartas divididas em 3 jogos válidos de 3 cartas (Trinca ou Sequência).', 'error');
+                playTone(250, 0.14);
+                return;
+            }
+
+            finishRoundWithWinner(human);
+        }
+
+        function finishRoundWithWinner(winner) {
+            const g = state.game;
+            if (!g) return;
+
+            winner.points += 1;
+            const losers = [];
+
+            g.players.forEach(p => {
+                if (p.id !== winner.id && !p.surrendered && p.points > 0) {
+                    p.points = Math.max(0, p.points - 2);
+                    losers.push(p);
+                }
+            });
+
+            playTone(880, 0.16);
+            showRoundEndModal(winner, losers);
+        }
+
+        function checkSingleRemainingPlayerOrAdvance() {
+            const g = state.game;
+            if (!g) return;
+            const active = g.players.filter(p => !p.surrendered && p.points > 0);
+            if (active.length === 1) {
+                finishRoundWithWinner(active[0]);
+                return;
+            }
+            if (g.players[g.turnIndex]?.surrendered) {
+                advanceTurnAndRender();
+            }
+        }
+
+        function advanceTurnAndRender() {
+            const g = state.game;
+            if (!g) return;
+
+            const active = g.players.filter(p => !p.surrendered && p.points > 0);
+            if (active.length <= 1) {
+                if (active.length === 1) finishRoundWithWinner(active[0]);
+                return;
+            }
+
+            let nextIdx = (g.turnIndex + 1) % g.players.length;
+            let guard = 0;
+            while ((g.players[nextIdx].surrendered || g.players[nextIdx].points <= 0) && guard < g.players.length + 2) {
+                nextIdx = (nextIdx + 1) % g.players.length;
+                guard++;
+            }
+
+            g.turnIndex = nextIdx;
+            g.turnPhase = 'draw';
+            renderGame();
+            scheduleBotTurnIfNeeded();
+        }
+
+        function scheduleBotTurnIfNeeded() {
+            const g = state.game;
+            if (!g) return;
+            const current = g.players[g.turnIndex];
+            if (!current || !current.isBot || current.surrendered || current.points <= 0) return;
+
+            setTimeout(() => {
+                if (!state.game || state.game !== g) return;
+                const active = g.players[g.turnIndex];
+                if (!active || !active.isBot || active.surrendered) return;
+
+                g.firstPlayMade = true;
+                if (g.deck.length === 0) reshuffleDiscardIntoDeck(g);
+                const drawn = g.deck.pop();
+                if (drawn) insertCardIntoPlayerSlots(active, drawn);
+
+                const allCards = getPlayerAllCards(active);
+                if (allCards.length >= 9) {
+                    const candidate = allCards.slice(0, 9);
+                    const s0 = candidate.slice(0, 3);
+                    const s1 = candidate.slice(3, 6);
+                    const s2 = candidate.slice(6, 9);
+                    if (isValidThreeCardMeld(s0, g) && isValidThreeCardMeld(s1, g) && isValidThreeCardMeld(s2, g)) {
+                        active.slots = [s0, s1, s2, allCards.slice(9)];
+                        finishRoundWithWinner(active);
+                        return;
+                    }
+                }
+
+                const handNow = getPlayerAllCards(active);
+                handNow.sort((a, b) => {
+                    const wa = isWildcard(a, g) ? 1 : 0;
+                    const wb = isWildcard(b, g) ? 1 : 0;
+                    if (wa !== wb) return wa - wb;
+                    return b.rank - a.rank;
+                });
+                const toDiscard = handNow.shift();
+                if (toDiscard) g.discard.push(toDiscard);
+
+                active.slots = [[], [], [], []];
+                handNow.forEach(c => insertCardIntoPlayerSlots(active, c));
+
+                advanceTurnAndRender();
+            }, 650);
+        }
+
+        function showRoundEndModal(winner, losers) {
+            const g = state.game;
+            document.getElementById('round-end-title').textContent = `${winner.nickname} bateu a rodada!`;
+            const loserText = losers.length
+                ? `Perderam 2 pontos (-2 pts): ${losers.map(l => l.nickname).join(', ')}.`
+                : 'Rodada encerrada.';
+            document.getElementById('round-end-subtitle').textContent = `${winner.nickname} ganhou +1 ponto. ${loserText}`;
+
+            const scoresEl = document.getElementById('round-end-scores');
+            scoresEl.innerHTML = g.players.map(p => `
+                <div class="vip-subtle rounded-xl px-3.5 py-2 flex items-center justify-between text-xs sm:text-sm">
+                    <span class="font-bold text-theme-main">${escapeHtml(p.nickname)} ${p.surrendered ? '<span class="text-xs text-amber-400">(Desistiu -1 pt)</span>' : ''}</span>
+                    <span class="font-black ${p.points > 0 ? 'text-emerald-400' : 'text-rose-400'}">${p.points} pts</span>
+                </div>
+            `).join('');
+
+            const aliveCount = g.players.filter(p => p.points > 0).length;
+            const nextBtn = document.getElementById('btn-next-round');
+            nextBtn.textContent = aliveCount <= 1 ? 'Ver Campeão' : 'Próxima Rodada';
+
+            openModal('modal-round-end');
+        }
+
+        function continueToNextRound() {
+            const g = state.game;
+            if (!g) return;
+            closeModal('modal-round-end');
+
+            const alive = g.players.filter(p => p.points > 0);
+            if (alive.length <= 1) {
+                endMatch(alive[0] || g.players[0]);
+                return;
+            }
+            setupRound(g.roundNumber + 1);
+        }
+
+        function endMatch(champion) {
+            const g = state.game;
+            if (!g) return;
+
+            const players = loadPlayers();
+            g.players.forEach(gp => {
+                if (gp.isBot) return;
+                const rec = players.find(p => p.id === gp.id);
+                if (rec) {
+                    rec.gamesPlayed = (rec.gamesPlayed || 0) + 1;
+                    if (champion && champion.id === gp.id) {
+                        rec.wins = (rec.wins || 0) + 1;
+                    }
+                    if (state.currentUser && state.currentUser.id === rec.id) {
+                        state.currentUser = rec;
+                    }
+                }
+            });
+            savePlayers(players);
+
+            if (g.roomId) {
+                const rooms = loadRooms();
+                const rm = rooms.find(r => r.id === g.roomId);
+                if (rm) {
+                    rm.status = 'waiting';
+                    rm.lastActivityAt = Date.now();
+                    saveRooms(rooms);
+                }
+            }
+
+            showToast(`Campeão da partida: ${champion ? champion.nickname : 'Mesa'}!`, 'success');
+            state.game = null;
+            showView('lobby');
+            renderLobby();
+        }
+
+        function leaveGameToLobbyFromModal() {
+            closeModal('modal-round-end');
+            leaveGameToLobby();
+        }
+
+        function leaveGameToLobby() {
+            if (state.game && state.game.roomId) {
+                const rooms = loadRooms();
+                const rm = rooms.find(r => r.id === state.game.roomId);
+                if (rm) {
+                    rm.status = 'waiting';
+                    rm.lastActivityAt = Date.now();
+                    saveRooms(rooms);
+                }
+            }
+            state.game = null;
+            state.chatRetracted = true;
+            state.unreadChatCount = 0;
+            syncRightChatVisibility();
+            showView('lobby');
+            renderLobby();
+        }
+
+        /* =====================================================================
+           RETRACTABLE RIGHT-SIDE TABLE CHAT
+           ===================================================================== */
+        function syncRightChatVisibility() {
+            const inGameView = Boolean(state.game) && !document.getElementById('view-game')?.classList.contains('hidden');
+            const drawer = document.getElementById('game-chat-box');
+            const edgeTab = document.getElementById('chat-edge-tab');
+            const topBadge = document.getElementById('top-chat-badge');
+            const edgeBadge = document.getElementById('edge-chat-badge');
+
+            if (!inGameView) {
+                drawer?.classList.add('retracted');
+                edgeTab?.classList.add('hidden');
+                return;
+            }
+
+            if (state.chatRetracted) {
+                drawer?.classList.add('retracted');
+                edgeTab?.classList.remove('hidden');
+            } else {
+                drawer?.classList.remove('retracted');
+                edgeTab?.classList.add('hidden');
+                state.unreadChatCount = 0;
+            }
+
+            const count = state.unreadChatCount || 0;
+            const badgeText = count > 99 ? '99+' : String(count);
+            if (topBadge) {
+                topBadge.textContent = badgeText;
+                topBadge.classList.toggle('hidden', count <= 0);
+            }
+            if (edgeBadge) {
+                edgeBadge.textContent = badgeText;
+                edgeBadge.classList.toggle('hidden', count <= 0);
+            }
+        }
+
+        function setChatRetracted(retracted) {
+            state.chatRetracted = Boolean(retracted);
+            if (!state.chatRetracted) {
+                state.unreadChatCount = 0;
+            }
+            playTone(state.chatRetracted ? 440 : 620, 0.05);
+            syncRightChatVisibility();
+            if (!state.chatRetracted) {
+                setTimeout(() => document.getElementById('game-chat-input')?.focus(), 120);
+            }
+        }
+
+        function toggleChatDrawer() {
+            setChatRetracted(!state.chatRetracted);
+        }
+
+        function sendQuickChat(text) {
+            if (!state.currentUser || !state.game) return;
+            addChatMessage(state.currentUser.nickname, text, false);
+            playTone(620, 0.05);
+        }
+
+        function addChatMessage(sender, text, incrementUnreadIfRetracted = true) {
+            if (!state.game) return;
+            state.game.chat.push({
+                sender,
+                text,
+                time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            });
+            if (incrementUnreadIfRetracted && state.chatRetracted) {
+                state.unreadChatCount = (state.unreadChatCount || 0) + 1;
+            }
+            renderChatMessages();
+            syncRightChatVisibility();
+        }
+
+        function sendGameChat(event) {
+            event.preventDefault();
+            const input = document.getElementById('game-chat-input');
+            const msg = String(input.value || '').trim();
+            if (!msg || !state.currentUser) return;
+            addChatMessage(state.currentUser.nickname, msg, false);
+            input.value = '';
+        }
+
+        function renderChatMessages() {
+            const box = document.getElementById('game-chat-messages');
+            if (!box || !state.game) return;
+            if (!state.game.chat.length) {
+                box.innerHTML = `<div class="text-theme-dim py-3 text-center">Sem mensagens na mesa ainda.</div>`;
+                return;
+            }
+            box.innerHTML = state.game.chat.map(m =>
+                `<div class="vip-subtle rounded-xl px-3 py-2 text-theme-main">
+                    <div class="flex items-center justify-between gap-2 text-[10px] text-theme-dim mb-0.5">
+                        <strong class="text-amber-400 text-xs">${escapeHtml(m.sender)}</strong>
+                        <span class="font-mono">${escapeHtml(m.time)}</span>
+                    </div>
+                    <div class="break-words">${escapeHtml(m.text)}</div>
+                </div>`
+            ).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        /* =====================================================================
+           CARD RENDERING & GAME VIEW RENDERER
+           ===================================================================== */
+        function createCardHtml(card, options = {}) {
+            if (!card) {
+                return `<div class="playing-card card-back flex items-center justify-center opacity-50"><span class="text-[10px] font-black">VAZIO</span></div>`;
+            }
+
+            const wild = Boolean(options.isWild);
+            const selected = Boolean(options.selected);
+            const colorClass = card.color === 'red' ? 'card-red' : 'card-black';
+            const dataAttrs = (options.slot !== undefined && options.idx !== undefined)
+                ? `data-slot="${options.slot}" data-idx="${options.idx}"`
+                : '';
+            const draggableAttr = options.draggable ? `draggable="true" ${dataAttrs}` : dataAttrs;
+
+            return `
+                <div ${draggableAttr}
+                    class="hand-card playing-card ${colorClass} ${wild ? 'wildcard-card' : ''} ${selected ? 'selected' : ''} p-1.5 flex flex-col justify-between ${options.interactive ? 'cursor-pointer' : ''}">
+                    <div class="flex items-center justify-between leading-none">
+                        <span class="text-xs sm:text-sm font-black">${card.label}</span>
+                        <span class="text-xs sm:text-sm">${card.suit}</span>
+                    </div>
+                    <div class="text-center text-xl sm:text-2xl leading-none">
+                        ${card.suit}
+                    </div>
+                    <div class="flex items-center justify-between leading-none rotate-180">
+                        <span class="text-[10px] font-black">${card.label}</span>
+                        <span class="text-[10px]">${card.suit}</span>
+                    </div>
+                    ${wild ? `<span class="absolute -top-2 -right-1.5 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-black shadow">CORINGA</span>` : ''}
+                </div>
+            `;
+        }
+
+        function renderGame() {
+            const g = state.game;
+            if (!g) return;
+
+            document.getElementById('game-room-badge').textContent = g.code;
+            document.getElementById('game-round-badge').textContent = `Rodada #${g.roundNumber}`;
+
+            const betBadge = document.getElementById('game-bet-badge');
+            const pixInfoEl = document.getElementById('game-pix-info');
+            if (g.betMode === 'paid') {
+                const totalPot = g.betAmount * g.players.length;
+                betBadge.classList.remove('hidden');
+                betBadge.textContent = `Aposta R$ ${g.betAmount.toFixed(2)} • Pote R$ ${totalPot.toFixed(2)}`;
+                pixInfoEl.classList.remove('hidden');
+                pixInfoEl.innerHTML = `<strong class="text-emerald-400">Chaves PIX dos Jogadores:</strong> ` +
+                    g.players.map(p => `${escapeHtml(p.nickname)} (${escapeHtml(p.pixKey || 'sem PIX')})`).join(' • ');
+            } else {
+                betBadge.classList.add('hidden');
+                pixInfoEl.classList.add('hidden');
+            }
+
+            const turnPlayer = g.players[g.turnIndex];
+            const phaseLabel = g.turnPhase === 'draw' ? 'comprar do Monte ou Lixo' : 'descartar uma carta ou BATER!';
+            document.getElementById('game-turn-status').textContent = turnPlayer
+                ? `Vez de ${turnPlayer.nickname} — ${phaseLabel}`
+                : '';
+
+            const human = getHumanPlayer();
+            const oppGrid = document.getElementById('game-opponents-grid');
+            const opponents = g.players.filter(p => !human || p.id !== human.id);
+            oppGrid.innerHTML = opponents.map(p => {
+                const isTurn = turnPlayer && turnPlayer.id === p.id && !p.surrendered;
+                return `
+                    <div class="vip-card rounded-2xl p-3 ${isTurn ? 'ring-2 ring-amber-400' : ''}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}</span>
+                            <span class="font-black text-xs sm:text-sm ${p.points > 0 ? 'text-emerald-400' : 'text-rose-400'}">${p.points} pts</span>
+                        </div>
+                        <div class="text-[11px] text-theme-muted mt-1">
+                            ${p.surrendered ? 'Desistiu (-1 pt)' : `${getPlayerAllCards(p).length} cartas`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('deck-count-label').textContent = `${g.deck.length} cartas`;
+            const viraSlot = document.getElementById('vira-card-slot');
+            const ruleLabel = document.getElementById('wildcard-rule-label');
+            if (g.wildcardMode === 'vira_opposite' && g.viraCard) {
+                const oppColorName = g.viraCard.color === 'red' ? 'Pretos' : 'Vermelhos';
+                viraSlot.innerHTML = createCardHtml(g.viraCard, { isWild: false });
+                ruleLabel.textContent = `Vira ${g.viraCard.label}${g.viraCard.suit} • Coringa: ${g.viraCard.label} ${oppColorName}`;
+            } else {
+                viraSlot.innerHTML = `<div class="playing-card card-back flex items-center justify-center"><span class="text-xs font-black text-amber-300">JOKER</span></div>`;
+                ruleLabel.textContent = 'Modo 4 Jokers';
+            }
+
+            const topDiscard = g.discard[g.discard.length - 1] || null;
+            document.getElementById('discard-card-slot').innerHTML = createCardHtml(topDiscard, {
+                isWild: isWildcard(topDiscard, g)
+            });
+
+            const isHumanTurn = Boolean(human && !human.surrendered && turnPlayer && turnPlayer.id === human.id);
+            document.getElementById('btn-draw-deck').disabled = !(isHumanTurn && g.turnPhase === 'draw');
+            document.getElementById('btn-draw-discard').disabled = !(isHumanTurn && g.turnPhase === 'draw' && g.discard.length > 0);
+
+            if (human) {
+                document.getElementById('player-hand-title').textContent = `${human.nickname} — Sua Mão (${getPlayerAllCards(human).length} cartas)`;
+                document.getElementById('player-points-badge').textContent = `${human.points} pts`;
+
+                for (let s = 0; s < 4; s++) {
+                    const cards = human.slots[s] || [];
+                    const slotEl = document.getElementById(`meld-slot-${s}`);
+                    const statusEl = document.getElementById(`meld-status-${s}`);
+                    const cardsEl = document.getElementById(`meld-cards-${s}`);
+
+                    cardsEl.innerHTML = cards.map((c, idx) => {
+                        const isSel = state.selectedHandCoord && state.selectedHandCoord.slot === s && state.selectedHandCoord.idx === idx;
+                        return createCardHtml(c, {
+                            isWild: isWildcard(c, g),
+                            selected: isSel,
+                            draggable: true,
+                            interactive: true,
+                            slot: s,
+                            idx
+                        });
+                    }).join('');
+
+                    if (s < 3) {
+                        const valid = isValidThreeCardMeld(cards, g);
+                        slotEl.classList.toggle('valid-meld', valid);
+                        statusEl.textContent = valid ? 'Jogo Válido ✓' : `${cards.length}/3 cartas`;
+                        statusEl.className = valid ? 'text-emerald-300 font-black' : 'text-amber-300';
+                    } else {
+                        statusEl.textContent = cards.length ? `${cards.length} extra` : 'Livre';
+                    }
+                }
+
+                const canDiscard = Boolean(isHumanTurn && g.turnPhase === 'discard' && state.selectedHandCoord);
+                document.getElementById('btn-discard-selected').disabled = !canDiscard;
+                document.getElementById('btn-bater').disabled = !canPlayerBater(human, g);
+            }
+
+            renderChatMessages();
+            syncRightChatVisibility();
+        }
+
+        /* =====================================================================
+           VIEW SWITCHING & CENTRALIZED EVENT BINDING
+           ===================================================================== */
+        function showView(viewName) {
+            ['auth', 'lobby', 'game'].forEach(v => {
+                document.getElementById(`view-${v}`)?.classList.toggle('hidden', v !== viewName);
+            });
+
+            const loggedIn = Boolean(state.currentUser);
+            document.getElementById('btn-header-logout')?.classList.toggle('hidden', !loggedIn);
+            document.getElementById('btn-header-admin')?.classList.toggle('hidden', !(loggedIn && isAdminRecord(state.currentUser)));
+            syncRightChatVisibility();
+        }
+
+        function navigateFromLogo() {
+            if (!state.currentUser) {
+                showView('auth');
+                return;
+            }
+            if (state.game) {
+                showView('game');
+                renderGame();
+            } else {
+                showView('lobby');
+                renderLobby();
+            }
+        }
+
+        function checkQueryRoomInvite() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const sala = (params.get('sala') || '').trim().toUpperCase();
+                if (sala) {
+                    const input = document.getElementById('join-room-code');
+                    if (input) input.value = sala;
+                }
+            } catch (e) {
+                // Ignore query errors
+            }
+        }
+
+        function bindAllEvents() {
+            const birthEl = document.getElementById('auth-birth');
+            birthEl?.addEventListener('input', () => {
+                let v = birthEl.value.replace(/\D/g,'').slice(0,8);
+                if (v.length > 4) v = v.slice(0,2) + '/' + v.slice(2,4) + '/' + v.slice(4);
+                else if (v.length > 2) v = v.slice(0,2) + '/' + v.slice(2);
+                birthEl.value = v;
+            });
+
+            // Header controls
+            document.getElementById('btn-header-logo')?.addEventListener('click', navigateFromLogo);
+            document.getElementById('btn-header-install')?.addEventListener('click', openInstallModal);
+            document.getElementById('btn-header-admin')?.addEventListener('click', openAdminPanel);
+            document.getElementById('btn-header-rules')?.addEventListener('click', () => openModal('modal-rules'));
+            document.getElementById('btn-header-sound')?.addEventListener('click', toggleSound);
+            document.getElementById('btn-header-theme')?.addEventListener('click', toggleTheme);
+            document.getElementById('btn-header-fullscreen')?.addEventListener('click', toggleFullscreen);
+            document.getElementById('btn-header-logout')?.addEventListener('click', logoutPlayer);
+            document.getElementById('btn-toast-close')?.addEventListener('click', hideToast);
+
+            // Auth view
+            document.getElementById('btn-auth-admin-preset')?.addEventListener('click', activateAdminLoginPreset);
+            document.getElementById('auth-phone')?.addEventListener('input', (e) => handlePhoneLookup(e.target));
+            document.getElementById('btn-toggle-auth-pass')?.addEventListener('click', toggleAuthPassVisibility);
+            document.getElementById('auth-form')?.addEventListener('submit', handleAuthSubmit);
+
+            // Lobby view
+            document.getElementById('btn-edit-pix')?.addEventListener('click', editCurrentUserPix);
+            document.getElementById('btn-lobby-install')?.addEventListener('click', openInstallModal);
+            document.getElementById('btn-quick-solo')?.addEventListener('click', startQuickSoloMatch);
+            document.getElementById('join-room-code')?.addEventListener('input', (e) => {
+                e.target.value = e.target.value.toUpperCase();
+            });
+            document.getElementById('btn-join-room')?.addEventListener('click', handleJoinRoomByInput);
+            document.getElementById('create-bet-mode')?.addEventListener('change', toggleBetAmountField);
+            document.getElementById('btn-create-room')?.addEventListener('click', handleCreateRoom);
+            document.getElementById('btn-refresh-rooms')?.addEventListener('click', renderLobby);
+            document.getElementById('btn-copy-code')?.addEventListener('click', copyActiveRoomCode);
+            document.getElementById('btn-add-bot')?.addEventListener('click', addBotToActiveRoom);
+            document.getElementById('btn-start-match')?.addEventListener('click', startMatchFromRoom);
+
+            // Invites & favorites
+            document.getElementById('invite-search')?.addEventListener('input', renderInvitePlayersList);
+            document.getElementById('btn-filter-favorites')?.addEventListener('click', toggleFavoritesFilter);
+            document.getElementById('btn-select-all-invitees')?.addEventListener('click', () => selectAllVisibleInvitees(true));
+            document.getElementById('btn-clear-invitees')?.addEventListener('click', clearSelectedInvitees);
+            document.getElementById('btn-send-whatsapp')?.addEventListener('click', sendWhatsAppInvites);
+
+            // Delegated events for dynamic lists in Lobby & Admin
+            document.getElementById('available-rooms-list')?.addEventListener('click', (e) => {
+                const btn = e.target.closest('.enter-room-btn');
+                if (btn?.dataset.enterRoom) {
+                    requestEnterRoom(btn.dataset.enterRoom);
+                }
+            });
+
+            document.getElementById('invite-players-list')?.addEventListener('change', (e) => {
+                const chk = e.target.closest('.invite-check-input');
+                if (chk?.dataset.inviteCheck) {
+                    toggleInviteSelection(chk.dataset.inviteCheck);
+                }
+            });
+
+            document.getElementById('invite-players-list')?.addEventListener('click', (e) => {
+                const star = e.target.closest('.fav-star-btn');
+                if (star?.dataset.favId) {
+                    toggleFavoritePlayer(star.dataset.favId);
+                }
+            });
+
+            document.getElementById('admin-players-list')?.addEventListener('click', (e) => {
+                const tog = e.target.closest('.admin-toggle-btn');
+                if (tog?.dataset.adminToggle) {
+                    togglePlayerActive(tog.dataset.adminToggle);
+                    return;
+                }
+                const del = e.target.closest('.admin-delete-btn');
+                if (del?.dataset.adminDelete) {
+                    deletePlayerRecord(del.dataset.adminDelete);
+                }
+            });
+
+            document.getElementById('admin-rooms-list')?.addEventListener('click', (e) => {
+                const cls = e.target.closest('.admin-close-room-btn');
+                if (cls?.dataset.adminCloseRoom) {
+                    adminCloseRoom(cls.dataset.adminCloseRoom);
+                }
+            });
+
+            // Game table controls
+            document.getElementById('btn-leave-game')?.addEventListener('click', leaveGameToLobby);
+            document.getElementById('btn-top-chat-toggle')?.addEventListener('click', toggleChatDrawer);
+            document.getElementById('btn-draw-deck')?.addEventListener('click', humanDrawFromDeck);
+            document.getElementById('btn-draw-discard')?.addEventListener('click', humanDrawFromDiscard);
+            document.getElementById('btn-surrender-initial')?.addEventListener('click', humanSurrenderInitial);
+            document.getElementById('btn-keep-initial')?.addEventListener('click', humanKeepInitialHand);
+            document.getElementById('btn-auto-group')?.addEventListener('click', autoGroupHandSlots);
+            document.getElementById('btn-sort-suit')?.addEventListener('click', () => sortHandBy('suit'));
+            document.getElementById('btn-sort-rank')?.addEventListener('click', () => sortHandBy('rank'));
+            document.getElementById('btn-discard-selected')?.addEventListener('click', humanDiscardSelected);
+            document.getElementById('btn-bater')?.addEventListener('click', humanAttemptBater);
+
+            // Card click & drag-and-drop across the 4 hand slots
+            for (let s = 0; s < 4; s++) {
+                const slotEl = document.getElementById(`meld-slot-${s}`);
+                if (!slotEl) continue;
+
+                slotEl.addEventListener('dragover', (e) => e.preventDefault());
+                slotEl.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropCardOnSlot(s);
+                });
+
+                slotEl.addEventListener('dragstart', (e) => {
+                    const cardEl = e.target.closest('.hand-card');
+                    if (cardEl && cardEl.dataset.slot !== undefined && cardEl.dataset.idx !== undefined) {
+                        state.dragPayload = {
+                            slot: parseInt(cardEl.dataset.slot, 10),
+                            idx: parseInt(cardEl.dataset.idx, 10)
+                        };
+                    }
+                });
+
+                slotEl.addEventListener('click', (e) => {
+                    const cardEl = e.target.closest('.hand-card');
+                    if (cardEl && cardEl.dataset.slot !== undefined && cardEl.dataset.idx !== undefined) {
+                        handleHandCardClick(
+                            parseInt(cardEl.dataset.slot, 10),
+                            parseInt(cardEl.dataset.idx, 10)
+                        );
+                    }
+                });
+            }
+
+            // Right-side retractable chat drawer controls
+            document.getElementById('chat-edge-tab')?.addEventListener('click', () => setChatRetracted(false));
+            document.getElementById('btn-retract-chat')?.addEventListener('click', () => setChatRetracted(true));
+            document.getElementById('game-chat-form')?.addEventListener('submit', sendGameChat);
+            document.querySelectorAll('.quick-chat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.dataset.quickChat) {
+                        sendQuickChat(btn.dataset.quickChat);
+                    }
+                });
+            });
+
+            // Modals
+            document.getElementById('btn-close-admin')?.addEventListener('click', () => closeModal('modal-admin'));
+            document.getElementById('admin-pass-form')?.addEventListener('submit', handleChangeAdminPassword);
+            document.getElementById('btn-decline-bet')?.addEventListener('click', declineBetRoom);
+            document.getElementById('btn-accept-bet')?.addEventListener('click', acceptBetRoom);
+            document.getElementById('btn-close-install')?.addEventListener('click', () => closeModal('modal-install'));
+            document.getElementById('btn-dismiss-install')?.addEventListener('click', () => closeModal('modal-install'));
+            document.getElementById('btn-trigger-native-install')?.addEventListener('click', triggerNativeInstall);
+            document.getElementById('btn-mark-installed')?.addEventListener('click', markAppAsInstalled);
+            document.getElementById('btn-close-rules')?.addEventListener('click', () => closeModal('modal-rules'));
+            document.getElementById('btn-round-back-lobby')?.addEventListener('click', leaveGameToLobbyFromModal);
+            document.getElementById('btn-next-round')?.addEventListener('click', continueToNextRound);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            state.deferredInstallPrompt = e;
+            syncInstallButtonsVisibility();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            state.deferredInstallPrompt = null;
+            localStorage.removeItem(PWA_INSTALLED_KEY);
+            syncInstallButtonsVisibility();
+            showToast('Aplicativo instalado!', 'success');
+        });
+
+        document.addEventListener('fullscreenchange', updateFullscreenIcon);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            bindAllEvents();
+            applyTheme(localStorage.getItem(KEYS.THEME) || 'dark');
+            state.soundEnabled = localStorage.getItem(KEYS.SOUND) !== '0';
+            updateSoundIcon();
+            setupIsolatedManifest();
+            syncInstallButtonsVisibility();
+            ensureDefaultAdminExists();
+            cleanupExpiredRooms();
+            checkQueryRoomInvite();
+
+            const previewCodeEl = document.getElementById('preview-room-code');
+            if (previewCodeEl) {
+                previewCodeEl.textContent = generateRoomCode();
+            }
+
+            const savedUserId = localStorage.getItem(KEYS.CURRENT_USER);
+            if (savedUserId) {
+                const found = loadPlayers().find(p => p.id === savedUserId && p.active !== false);
+                if (found) {
+                    state.currentUser = found;
+                    showView('lobby');
+                    renderLobby();
+                } else {
+                    showView('auth');
+                }
+            } else {
+                showView('auth');
+            }
+
+            inactivityInterval = setInterval(() => {
+                cleanupExpiredRooms();
+                if (state.currentUser && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
+                    renderLobby();
+                }
+            }, 30000);
+        });
+    </script>
+</body>
+</html>
