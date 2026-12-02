@@ -275,7 +275,13 @@
         .chat-retract-tab:hover {
             transform: translateY(-50%) translateX(-2px);
         }
-    </style>
+    
+        /* Biometria só no celular/tablet - no PC fica escondido */
+        [data-bio-mobile="1"]{ display:none !important; }
+        @media (pointer:coarse){
+            [data-bio-mobile="1"]{ display:flex !important; }
+        }
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -355,8 +361,8 @@
     <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
 
         <!-- VIEW 1: AUTH / ENTRY (TWO-COLUMN VIP CLUB) -->
-        <section id="view-auth" class="min-h-[calc(100vh-8rem)] flex items-center">
-            <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        <section id="view-auth" class="min-h-[calc(100vh-8rem)] flex items-start pt-2">
+            <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
 
                 <!-- Left Hero Pitch -->
                 <div class="lg:col-span-6 space-y-5">
@@ -461,7 +467,7 @@
                                         SENHA DO ADMINISTRADOR *
                                     </label>
                                     <span class="text-xs text-theme-muted">
-                                        Padrão inicial: <strong class="text-amber-400 font-mono">Em@122112</strong>
+                                        Padrão inicial: <</strong>
                                     </span>
                                 </div>
                                 <div class="relative flex items-center">
@@ -482,11 +488,11 @@
                         
                             <!-- ENTRAR SÓ COM CELULAR / BIOMETRIA -->
                             <div class="space-y-2 pt-1">
-                                <button id="btn-biometric-login" type="button"
+                                <button id="btn-biometric-login" data-bio-mobile="1" type="button"
                                     class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
                                     <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar com Biometria
                                 </button>
-                                <button id="btn-biometric-register" type="button"
+                                <button id="btn-biometric-register" data-bio-mobile="1" type="button"
                                     class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                     Cadastrar biometria neste aparelho
                                 </button>
@@ -514,13 +520,13 @@
                                     <button id="btn-admin-login" type="button" class="action-btn w-full rounded-xl bg-amber-500 py-2.5 text-sm font-black text-slate-950">
                                         Entrar como Administrador
                                     </button>
-                                    <button id="btn-admin-biometric-login" type="button" class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
+                                    <button id="btn-admin-biometric-login" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-slate-800/80 border border-slate-600 py-2.5 text-sm font-bold text-theme-main">
                                         <i class="fa-solid fa-fingerprint mr-2 text-amber-400"></i> Entrar com Biometria do Admin
                                     </button>
-                                    <button id="btn-admin-biometric-register" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
+                                    <button id="btn-admin-biometric-register" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                         Cadastrar biometria do Admin neste aparelho
                                     </button>
-                                    <p class="text-[11px] text-theme-dim text-center">Padrão: login <strong>admin</strong> / senha <strong>cacheta123</strong><br>A senha antiga <strong>Em@122112</strong> também funciona.</p>
+                                    <p class="text-[11px] text-theme-dim text-center">Padrão: login <strong>admin</strong> / senha <strong>cacheta123</strong><br></p>
                                 </div>
                             </div>
 </form>
@@ -1358,7 +1364,7 @@
 
         function isAdminRecord(user) {
             if (!user) return false;
-            return normalizeDigits(user.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE) || user.isAdmin === true;
+            return false; // Admin é login separado, nenhum jogador é admin
         }
 
         function getAdminPassword() {
@@ -1567,6 +1573,12 @@
            PLAYERS, FAVORITES, ADMIN & ROOMS PERSISTENCE
            ===================================================================== */
         function loadPlayers() {
+            // Limpeza automática: remove o antigo jogador-fantasma "Admin Principal" (Helena / 11 99999-0000)
+            try{
+                const raw = JSON.parse(localStorage.getItem(KEYS.PLAYERS) || '[]');
+                const cleaned = raw.filter(p => !(normalizeDigits(p.phone) === '11999990000' && /helena/i.test(p.name||'')));
+                if(cleaned.length !== raw.length){ localStorage.setItem(KEYS.PLAYERS, JSON.stringify(cleaned)); return cleaned; }
+            }catch(e){}
             try {
                 const raw = localStorage.getItem(KEYS.PLAYERS);
                 const list = raw ? JSON.parse(raw) : [];
@@ -1711,10 +1723,11 @@
         function setAdminLogin(v){ localStorage.setItem(KEYS.ADMIN_LOGIN, v); }
         function isAdminLoginValid(login, pass){
             const okLogin = String(login||'').trim().toLowerCase() === getAdminLogin().toLowerCase();
-            const okPass = String(pass||'') === getAdminPassword() || String(pass||'') === 'cacheta123' || String(pass||'') === 'Em@122112';
+            const okPass = String(pass||'') === getAdminPassword() || String(pass||'') === 'cacheta123';
             return okLogin && okPass;
         }
         async function loginAdminBiometric(){
+            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             const savedId = localStorage.getItem('cacheta_vip_v6_admin_biometric');
             if(!savedId){ showToast('Biometria do admin ainda não cadastrada. Entre com login e senha e clique em Cadastrar biometria do Admin.', 'error'); return; }
@@ -1728,6 +1741,7 @@
             }catch(e){ showToast('Biometria do admin não confirmada.', 'error'); }
         }
         async function registerAdminBiometric(){
+            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
@@ -1754,6 +1768,7 @@
         // ===== BIOMETRIA (WebAuthn) =====
         function biometricKeyFor(phoneDigits){ return KEYS.BIOMETRIC + phoneDigits; }
         async function registerBiometric(){
+            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
             const digits = normalizeDigits(document.getElementById('auth-phone').value);
             if(digits.length < 10){ showToast('Digite seu celular antes de cadastrar a biometria.', 'error'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho/navegador não suporta biometria.', 'error'); return; }
@@ -1774,6 +1789,7 @@
             }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
         }
         async function loginBiometric(){
+            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
             const digits = normalizeDigits(document.getElementById('auth-phone').value);
             if(digits.length < 10){ showToast('Digite seu celular para entrar com biometria.', 'error'); return; }
             const savedId = localStorage.getItem(biometricKeyFor(digits));
@@ -1998,7 +2014,7 @@
             } else {
                 playersListEl.innerHTML = players.map(p => {
                     const isActive = p.active !== false;
-                    const isMainAdmin = normalizeDigits(p.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE);
+                    const isMainAdmin = false; // Admin não é mais jogador - ninguém fica protegido
                     return `
                         <div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
@@ -2023,7 +2039,7 @@
                                         class="admin-delete-btn px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold action-btn">
                                         Excluir
                                     </button>
-                                ` : `<span class="text-[11px] text-amber-400 font-bold">Admin Principal</span>`}
+                                ` : ``}
                             </div>
                         </div>
                     `;
