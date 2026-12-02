@@ -1575,11 +1575,22 @@
            PLAYERS, FAVORITES, ADMIN & ROOMS PERSISTENCE
            ===================================================================== */
         function loadPlayers() {
-            // Limpeza automática: remove o antigo jogador-fantasma "Admin Principal" (Helena / 11 99999-0000)
+            // Lena volta como JOGADORA normal: tira só o cargo de admin, NÃO apaga ela da lista
             try{
                 const raw = JSON.parse(localStorage.getItem(KEYS.PLAYERS) || '[]');
-                const cleaned = raw.filter(p => !(normalizeDigits(p.phone) === '11999990000' && /helena/i.test(p.name||'')));
-                if(cleaned.length !== raw.length){ localStorage.setItem(KEYS.PLAYERS, JSON.stringify(cleaned)); return cleaned; }
+                let changed = false;
+                raw.forEach(p => {
+                    if(normalizeDigits(p.phone) === '11999990000'){
+                        if(p.isAdmin){ p.isAdmin = false; changed = true; }
+                        // Se era o jogador-fantasma "Administrador / Admin VIP", devolve os dados reais da Lena
+                        if(/administrador/i.test(p.name||'') || /admin vip/i.test(p.nickname||'')){
+                            p.name = 'Helena Nunes Guilherme'; p.nickname = 'Lena';
+                            if(!p.pixKey) p.pixKey = 'helenanunesguilherme@hotmail.com';
+                            p.active = true; changed = true;
+                        }
+                    }
+                });
+                if(changed){ localStorage.setItem(KEYS.PLAYERS, JSON.stringify(raw)); }
             }catch(e){}
             try {
                 const raw = localStorage.getItem(KEYS.PLAYERS);
@@ -1595,16 +1606,17 @@
         }
 
         function ensureDefaultAdminExists() {
+            // Admin NÃO é jogador - não criar jogador-fantasma. Só garante que a Lena continue na lista como jogadora normal.
             const players = loadPlayers();
-            const exists = players.some(p => normalizeDigits(p.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE));
+            const exists = players.some(p => normalizeDigits(p.phone) === '11999990000');
             if (!exists) {
                 players.unshift({
-                    id: 'usr_' + normalizeDigits(DEFAULT_ADMIN_PHONE),
-                    phone: DEFAULT_ADMIN_PHONE,
-                    name: 'Administrador',
-                    nickname: 'Admin VIP',
-                    pixKey: '',
-                    isAdmin: true,
+                    id: 'usr_11999990000',
+                    phone: '(11) 99999-0000',
+                    name: 'Helena Nunes Guilherme',
+                    nickname: 'Lena',
+                    pixKey: 'helenanunesguilherme@hotmail.com',
+                    isAdmin: false,
                     active: true,
                     favorites: [],
                     wins: 0,
