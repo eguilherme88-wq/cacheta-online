@@ -276,11 +276,8 @@
             transform: translateY(-50%) translateX(-2px);
         }
     
-        /* Biometria só no celular/tablet - no PC fica escondido */
-        [data-bio-mobile="1"]{ display:none !important; }
-        @media (pointer:coarse){
-            [data-bio-mobile="1"]{ display:flex !important; }
-        }
+        /* Biometria sempre visível */
+        [data-bio-mobile="1"]{ display:flex !important; }
 </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -488,6 +485,7 @@
                                 Entrar
                             </button>
                         
+                            <button id="btn-unlock-screen" type="button" class="action-btn w-full rounded-xl bg-transparent border border-slate-600 py-2 text-[11px] font-bold text-theme-muted">Tela travada? Toque aqui para desbloquear</button>
                             <button id="btn-show-register" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/60 py-3 text-sm font-black text-amber-300">Cadastre-se</button>
                             <!-- ENTRAR SÓ COM CELULAR / BIOMETRIA -->
                             <div class="space-y-2 pt-1">
@@ -499,6 +497,7 @@
                                     class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                     Cadastrar biometria neste aparelho (só 1ª vez precisa do celular)
                                 </button>
+                                <button id="btn-biometric-fix" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-rose-500/40 py-2 text-[11px] font-bold text-rose-300">Biometria do jogador não entra? Apagar e cadastrar de novo</button>
                                 <p id="bio-status-player" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria cadastrada neste aparelho</p>
                                 <p class="text-[11px] text-theme-dim text-center">Novo por aqui? Toque em Cadastre-se e preencha seus dados.</p>
                             </div>
@@ -530,6 +529,7 @@
                                     <button id="btn-admin-biometric-register" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/50 py-2.5 text-xs font-bold text-amber-300">
                                         Cadastrar biometria do Admin neste aparelho
                                     </button>
+                                    <button id="btn-admin-biometric-fix" data-bio-mobile="1" type="button" class="action-btn w-full rounded-xl bg-transparent border border-rose-500/40 py-2 text-[11px] font-bold text-rose-300">Biometria do Admin não entra? Apagar e cadastrar de novo</button>
                                     <p id="bio-status-admin" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria do Admin cadastrada neste aparelho</p>
                                     <p class="text-[11px] text-theme-dim text-center">Padrão: login <strong>admin</strong> / senha <strong>cacheta123</strong><br></p>
                                 </div>
@@ -1392,41 +1392,29 @@
         }
         function samePhone(a,b){ return canonicalPhone(a) === canonicalPhone(b) && canonicalPhone(a).length >= 10; }
 
-        // ===== TELEFONES BLOQUEADOS (excluir / desativar vale em TODOS os aparelhos) =====
-        // O bloqueio fica salvo localmente E na nuvem (config/admin). Excluir só localmente não adiantava:
-        // a nuvem recriava o cadastro na próxima entrada. Agora a entrada checa o bloqueio ANTES de recriar.
+        // ===== TELEFONES BLOQUEADOS (excluir/desativar vale em todos os aparelhos) =====
         function getBlockedPhones(){
-            try{
-                if(localStorage.getItem(KEYS.BLOCKED) === null){
-                    // 47999274056 foi excluído pelo admin: já nasce bloqueado em todo aparelho
-                    const seed = ['4799274056'];
-                    localStorage.setItem(KEYS.BLOCKED, JSON.stringify(seed));
-                    return seed;
-                }
-                const list = JSON.parse(localStorage.getItem(KEYS.BLOCKED) || '[]');
-                return Array.isArray(list) ? list : [];
-            }catch(e){ return []; }
+            try{ const list = JSON.parse(localStorage.getItem(KEYS.BLOCKED) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
         }
         function saveBlockedPhones(list){ localStorage.setItem(KEYS.BLOCKED, JSON.stringify([...new Set((list||[]).map(x=>canonicalPhone(x)).filter(Boolean))])); }
         function isBlockedPhone(val){ const c = canonicalPhone(val); return !!c && getBlockedPhones().some(b => canonicalPhone(b) === c); }
         async function syncBlockedPhones(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerTelefonesBloqueados?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
-                const merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonicalPhone(x)).filter(Boolean)])];
-                if(merged.length !== getBlockedPhones().length) saveBlockedPhones(merged);
-                // Apaga da nuvem qualquer cadastro de telefone bloqueado (é o que fazia o excluído voltar)
-                for(const b of merged){ try{ await window.CachetaFirebase?.excluirParticipantePorTelefone?.(b); }catch(e){} }
-                // Empurra a lista local para a nuvem (caso o bloqueio tenha sido feito neste aparelho)
+                // (47) 99927-4056 foi LIBERADO pelo admin: nunca mais fica bloqueado, em nenhum aparelho
+                let merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonicalPhone(x)).filter(Boolean)])];
+                merged = merged.filter(b => canonicalPhone(b) !== '4799274056');
+                saveBlockedPhones(merged);
                 if(window.CachetaFirebase?.salvarTelefonesBloqueados) await window.CachetaFirebase.salvarTelefonesBloqueados(merged);
+                for(const b of merged){ try{ await window.CachetaFirebase?.excluirParticipantePorTelefone?.(b); }catch(e){} }
                 return merged;
             }catch(e){ return getBlockedPhones(); }
         }
         async function blockPhone(val){
-            const c = canonicalPhone(val); if(!c) return;
+            const c = canonicalPhone(val); if(!c || c === '4799274056') return; // telefone liberado não bloqueia
             const list = getBlockedPhones(); if(!list.some(b=>canonicalPhone(b)===c)) list.push(c);
             saveBlockedPhones(list);
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
-            // Apaga a biometria vinculada a esse telefone neste aparelho
             try{ const m = getBioMap(); let ch=false; Object.keys(m).forEach(k=>{ if(canonicalPhone(m[k])===c){ delete m[k]; ch=true; } }); if(ch) saveBioMap(m); }catch(e){}
         }
         async function unblockPhone(val){
@@ -1436,7 +1424,6 @@
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
         }
         // Biometria é SÓ celular/tablet. No PC entra com o celular, sem biometria.
-        // Detecção ampla (não só pointer:coarse, que falha em alguns celulares/PWA).
         function isMobileDevice(){
             try{
                 if(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return true;
@@ -1445,6 +1432,18 @@
                 if(window.innerWidth && window.innerWidth <= 1024) return true;
             }catch(e){}
             return false;
+        }
+        // ===== BIOMETRIA SEPARADA: jogador e admin NÃO se misturam =====
+        // Antes as duas usavam o mesmo nome de serviço 'Cacheta Online' e o login do jogador
+        // tentava qualquer digital do aparelho. Agora: serviço, chave e usuário separados.
+        // Jogador: RP 'Cacheta Online - Jogador', mapa só de jogador.
+        // Admin: RP 'Cacheta Online - Admin', chave só do admin, usuário 'admin'.
+        function getAdminBioId(){ return localStorage.getItem('cacheta_vip_v6_admin_biometric') || ''; }
+        function separateBioStores(){
+            try{
+                const adminId = getAdminBioId();
+                if(adminId){ const m = getBioMap(); if(m[adminId]){ delete m[adminId]; saveBioMap(m); } }
+            }catch(e){}
         }
 
         function formatPhoneBR(val) {
@@ -1703,7 +1702,6 @@
                 const raw = localStorage.getItem(KEYS.PLAYERS);
                 const list = raw ? JSON.parse(raw) : [];
                 if(!Array.isArray(list)) return [];
-                // Sem duplicado: mesmo telefone canônico (com/sem 9) = um só cadastro. Mantém o mais recente/ativo.
                 const seen = new Map();
                 for(const x of list){ const c = canonicalPhone(x.phone||''); if(!c){ seen.set('id:'+(x.id||''), x); continue; } const prev = seen.get(c); if(!prev) seen.set(c, x); else { seen.set(c, (x.active!==false && prev.active===false) ? x : prev); } }
                 const dedup = [...seen.values()];
@@ -1873,28 +1871,38 @@
             return okLogin && okPass;
         }
         async function loginAdminBiometric(){
-            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
+            if(!isMobileDevice()){ showToast('Biometria do Admin é só no celular/tablet. No PC use login e senha.', 'info'); return; }
+            showToast('Abrindo a biometria do ADMINISTRADOR... confirme a digital.', 'info');
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
-            const savedId = localStorage.getItem('cacheta_vip_v6_admin_biometric');
+            const savedId = getAdminBioId();
             if(!savedId){ showToast('Biometria do admin ainda não cadastrada. Entre com login e senha e clique em Cadastrar biometria do Admin.', 'error'); return; }
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                await navigator.credentials.get({ publicKey:{ challenge, allowCredentials:[{id: Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0)), type:'public-key'}], userVerification:'required', timeout:60000 } });
+                let assertion = null;
+                try{
+                    assertion = await navigator.credentials.get({ publicKey:{ challenge, allowCredentials:[{id: b64ToBytes(savedId), type:'public-key'}], userVerification:'required', timeout:60000 } });
+                }catch(e1){
+                    const ch2 = new Uint8Array(32); crypto.getRandomValues(ch2);
+                    assertion = await navigator.credentials.get({ publicKey:{ challenge: ch2, userVerification:'required', timeout:60000 } });
+                }
+                const usedId = bytesToB64(new Uint8Array(assertion.rawId));
+                const playerMap = getBioMap();
+                if(usedId !== savedId && playerMap[usedId]){ showToast('Essa digital é de JOGADOR. Use o botão de biometria do Admin com a digital do admin.', 'error'); return; }
                 state.currentUser = { id:'admin', name:'Administrador', nickname:'Admin', phone:'', isAdmin:true, active:true };
                 localStorage.setItem(KEYS.CURRENT_USER, 'admin');
                 showToast('Bem-vindo, Administrador!', 'success'); showView('admin');
-            }catch(e){ showToast('Biometria do admin não confirmada.', 'error'); }
+            }catch(e){ showToast('Biometria do admin não confirmada: ' + (e && e.name ? e.name : 'tente de novo'), 'error'); }
         }
         async function registerAdminBiometric(){
-            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
+            if(!isMobileDevice()){ showToast('Biometria do Admin é só no celular/tablet. No PC use login e senha.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                const cred = await navigator.credentials.create({ publicKey:{ challenge, rp:{name:'Cacheta Online'}, user:{id: new TextEncoder().encode('admin'), name:'admin', displayName:'Administrador'}, pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}], authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required'}, timeout:60000 } });
+                const cred = await navigator.credentials.create({ publicKey:{ challenge, rp:{name:'Cacheta Online - Admin'}, user:{id: new TextEncoder().encode('admin'), name:'admin', displayName:'Administrador'}, pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}], authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required'}, timeout:60000 } });
                 localStorage.setItem('cacheta_vip_v6_admin_biometric', cred.id);
                 updateBiometricStatus();
                 showToast('Biometria do Admin cadastrada neste aparelho!', 'success');
-            }catch(e){ showToast('Biometria cancelada ou não disponível.', 'error'); }
+            }catch(e){ if(e && e.name==='InvalidStateError') showToast('Biometria do Admin já cadastrada neste aparelho. Use Entrar com Biometria do Admin.', 'info'); else showToast('Biometria cancelada ou não disponível: ' + (e && e.name ? e.name : ''), 'error'); }
         }
         async function handleAdminLogin(){
             const login = document.getElementById('admin-login-user').value.trim();
@@ -1936,7 +1944,8 @@
         // ===== BIOMETRIA (WebAuthn) =====
         function biometricKeyFor(phoneDigits){ return KEYS.BIOMETRIC + phoneDigits; }
         async function registerBiometric(){
-            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
+            if(!isMobileDevice()){ showToast('Biometria é só no celular/tablet. No PC entre com o celular.', 'info'); return; }
+            separateBioStores();
             let digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
             if(digits.length < 10 && state.currentUser && state.currentUser.phone) digits = normalizeDigits(state.currentUser.phone);
             if(digits.length < 10){ showToast('Digite seu celular UMA VEZ para vincular a biometria. Depois disso, entra só com a digital, sem digitar nada.', 'error'); return; }
@@ -1944,7 +1953,7 @@
             if(!window.PublicKeyCredential){ showToast('Este celular/navegador não suporta biometria. Use o Chrome no Android ou Safari no iPhone.', 'error'); return; }
             const tryCreate = async (loose) => {
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                const opts = { challenge, rp: { name:'Cacheta Online' }, user: { id: new TextEncoder().encode(digits), name: digits, displayName: digits }, pubKeyCredParams: [{alg:-7, type:'public-key'}, {alg:-257, type:'public-key'}], timeout: 60000 };
+                const opts = { challenge, rp: { name:'Cacheta Online - Jogador' }, user: { id: new TextEncoder().encode('player:' + canonicalPhone(digits)), name: 'player:' + canonicalPhone(digits), displayName: digits }, pubKeyCredParams: [{alg:-7, type:'public-key'}, {alg:-257, type:'public-key'}], timeout: 60000 };
                 if(!loose) opts.authenticatorSelection = { authenticatorAttachment:'platform', userVerification:'required' };
                 else opts.authenticatorSelection = { userVerification:'preferred' };
                 return await navigator.credentials.create({ publicKey: opts });
@@ -1956,32 +1965,54 @@
                 const _map = getBioMap(); _map[cred.id] = digits; saveBioMap(_map);
                 updateBiometricStatus();
                 showToast('Biometria cadastrada neste aparelho!', 'success');
-            }catch(e){ showToast('Não cadastrou a biometria: ' + (e && e.name ? e.name + ' - ' : '') + (e && e.message ? e.message : 'tente de novo e confirme a digital na hora.'), 'error'); }
+            }catch(e){ if(e && e.name==='InvalidStateError') showToast('Esta digital já está cadastrada neste aparelho. Use Entrar com Biometria.', 'info'); else showToast('Não cadastrou a biometria: ' + (e && e.name ? e.name + ' - ' : '') + (e && e.message ? e.message : 'tente de novo e confirme a digital na hora.'), 'error'); }
         }
         async function loginBiometric(){
-            if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
+            if(!isMobileDevice()){ showToast('Biometria é só no celular/tablet. No PC entre com o celular.', 'info'); return; }
+            showToast('Abrindo a biometria do JOGADOR... confirme a digital.', 'info');
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
+            separateBioStores();
             const map = migrateBioMap();
             const credIds = Object.keys(map);
-            if(!credIds.length){ showToast('Biometria ainda não cadastrada neste aparelho. Cadastre primeiro.', 'error'); return; }
+            if(!credIds.length){ showToast('Biometria do jogador ainda não cadastrada neste aparelho. Cadastre primeiro.', 'error'); return; }
+            let assertion = null;
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
-                // SEM digitar celular: o aparelho mostra as digitais cadastradas e descobre quem é
-                const assertion = await navigator.credentials.get({
-                    publicKey: { challenge, allowCredentials: credIds.map(id=>({id: b64ToBytes(id), type:'public-key'})), userVerification:'required', timeout:60000 }
-                });
+                assertion = await navigator.credentials.get({ publicKey: { challenge, allowCredentials: credIds.map(id=>({id: b64ToBytes(id), type:'public-key'})), userVerification:'required', timeout:60000 } });
+            }catch(e1){
+                try{
+                    const ch2 = new Uint8Array(32); crypto.getRandomValues(ch2);
+                    assertion = await navigator.credentials.get({ publicKey:{ challenge: ch2, userVerification:'required', timeout:60000 } });
+                }catch(e2){ showToast('Biometria não confirmada: ' + (e2 && e2.name ? e2.name : 'tente de novo e confirme a digital na hora'), 'error'); return; }
+            }
+            try{
                 const usedId = bytesToB64(new Uint8Array(assertion.rawId));
-                const digits = map[usedId] || map[Object.keys(map).find(k=>k===usedId)] || '';
-                if(!digits){ showToast('Biometria OK, mas não achei o cadastro ligado a ela.', 'error'); return; }
+                if(usedId === getAdminBioId()){ showToast('Essa digital é a do ADMINISTRADOR. Para entrar como jogador, cadastre a digital do jogador com o celular do jogador.', 'error'); return; }
+                let digits = map[usedId] || '';
+                if(!digits){
+                    const typed = normalizeDigits(document.getElementById('auth-phone')?.value || '');
+                    if(typed.length >= 10){ digits = typed; map[usedId]=typed; saveBioMap(map); }
+                }
+                if(!digits){ showToast('Biometria OK, mas não achei o cadastro ligado a ela. Digite seu celular e toque em Cadastrar biometria de novo.', 'error'); return; }
+                await syncBlockedPhones();
+                if(isBlockedPhone(digits)){ showToast('Este telefone foi excluído/desativado pelo Administrador.', 'error'); return; }
                 const players = loadPlayers();
                 let player = players.find(p => samePhone(p.phone, digits));
-                if(!player){ showToast('Biometria OK, mas cadastro não encontrado neste aparelho. Complete o cadastro.', 'info'); return; }
+                if(!player){
+                    try{
+                        const cloud = await Promise.race([ window.CachetaFirebase?.lerParticipantes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
+                        const c = cloud.find(x => samePhone(x.telefone || x.phone, digits));
+                        if(c && c.active === false){ showToast('Este cadastro foi desativado pelo Administrador.', 'error'); return; }
+                        if(c){ player = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false }; players.push(player); savePlayers(players); }
+                    }catch(e){}
+                }
+                if(!player){ showToast('Biometria OK, mas cadastro não encontrado. Digite o celular e faça o Cadastre-se.', 'info'); return; }
                 if(player.active === false){ showToast('Acesso bloqueado pelo Administrador.', 'error'); return; }
                 state.currentUser = player;
                 localStorage.setItem(KEYS.CURRENT_USER, player.id);
                 showView('lobby'); renderLobby();
                 showToast(`Bem-vindo, ${player.nickname}!`, 'success');
-            }catch(e){ showToast('Biometria não confirmada.', 'error'); }
+            }catch(e){ showToast('Biometria não confirmada: ' + (e && e.name ? e.name : 'tente de novo'), 'error'); }
         }
 
         async function handleAuthSubmit(event) {
@@ -2112,7 +2143,7 @@
            ADMINISTRATOR PANEL ACTIONS
            ===================================================================== */
         function openAdminPanel() {
-            if (!isAdminRecord(state.currentUser)) {
+            if (!(state.currentUser && state.currentUser.isAdmin)) {
                 showToast('Acesso restrito ao Administrador.', 'error');
                 return;
             }
@@ -2157,11 +2188,9 @@
             }
             player.active = player.active === false ? true : false;
             savePlayers(players);
-            // Desativar tem que valer na nuvem também, senão a nuvem recriava o jogador como ativo
             try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(player); }catch(e){}
             if(player.active === false){ await blockPhone(player.phone); }
             else { await unblockPhone(player.phone); }
-            // Se o jogador desativado/excluído estava logado neste aparelho, derruba a sessão dele
             if(player.active === false && state.currentUser && samePhone(state.currentUser.phone, player.phone)){ state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); }
             renderAdminModal();
             renderLobby();
@@ -2178,7 +2207,6 @@
             }
             const next = players.filter(p => p.id !== playerId);
             savePlayers(next);
-            // Excluir de verdade: bloqueia o telefone (local + nuvem) e apaga da nuvem, senão ele voltava
             await blockPhone(target.phone);
             try{ if(window.CachetaFirebase){ await window.CachetaFirebase.excluirParticipante(target.id); await window.CachetaFirebase.excluirParticipantePorTelefone(target.phone); } }catch(e){}
             if(state.currentUser && samePhone(state.currentUser.phone, target.phone)){ state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); }
@@ -3697,6 +3725,7 @@
            VIEW SWITCHING & CENTRALIZED EVENT BINDING
            ===================================================================== */
         function showView(viewName) {
+            document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden'));
             ['auth', 'lobby', 'game'].forEach(v => {
                 document.getElementById(`view-${v}`)?.classList.toggle('hidden', v !== viewName);
             });
@@ -3750,7 +3779,22 @@
             document.addEventListener('submit', (e)=>{ if(e.target && e.target.id==='admin-pass-form'){ handleAdminPassChange(e); } });
             document.getElementById('btn-admin-biometric-login')?.addEventListener('click', loginAdminBiometric);
             document.getElementById('btn-admin-biometric-register')?.addEventListener('click', registerAdminBiometric);
+            document.getElementById('btn-admin-biometric-fix')?.addEventListener('click', async () => {
+                if(!window.confirm('Apagar a biometria do ADMIN neste aparelho e cadastrar de novo? (A biometria dos jogadores não é tocada.)')) return;
+                localStorage.removeItem('cacheta_vip_v6_admin_biometric'); updateBiometricStatus();
+                showToast('Biometria do Admin apagada. Agora confirme a digital para cadastrar de novo.', 'info');
+                await registerAdminBiometric();
+            });
             document.getElementById('btn-biometric-register')?.addEventListener('click', registerBiometric);
+            document.getElementById('btn-biometric-fix')?.addEventListener('click', async () => {
+                const digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
+                if(digits.length < 10){ showToast('Digite seu celular primeiro, para eu apagar só a biometria dele e cadastrar de novo.', 'error'); return; }
+                if(!window.confirm('Apagar a biometria do JOGADOR deste celular neste aparelho e cadastrar de novo? (A biometria do Admin não é tocada.)')) return;
+                const map2 = getBioMap(); Object.keys(map2).forEach(k=>{ if(normalizeDigits(map2[k])===digits) delete map2[k]; }); saveBioMap(map2);
+                localStorage.removeItem(biometricKeyFor(digits)); updateBiometricStatus();
+                showToast('Biometria do jogador apagada. Agora confirme a digital para cadastrar de novo.', 'info');
+                await registerBiometric();
+            });
             document.getElementById('btn-biometric-login')?.addEventListener('click', loginBiometric);
             document.getElementById('btn-show-register')?.addEventListener('click', () => {
                 const rf = document.getElementById('register-fields'); const show = rf.classList.contains('hidden');
@@ -3793,6 +3837,9 @@
             document.getElementById('btn-header-fullscreen')?.addEventListener('click', toggleFullscreen);
             document.getElementById('btn-header-logout')?.addEventListener('click', logoutPlayer);
             document.getElementById('btn-toast-close')?.addEventListener('click', hideToast);
+            document.querySelectorAll('[id^="modal-"]').forEach(m => { m.addEventListener('click', (e) => { if(e.target === m){ closeModal(m.id); if(m.id === 'modal-admin' && state.currentUser && state.currentUser.isAdmin){ state.currentUser=null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); } } }); });
+            document.getElementById('btn-unlock-screen')?.addEventListener('click', () => { document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden')); state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); showToast('Tela desbloqueada. Entre de novo.', 'success'); });
+            document.getElementById('btn-hide-install')?.addEventListener('click', markAppAsInstalled);
 
             // Auth view
             document.getElementById('auth-phone')?.addEventListener('input', (e) => handlePhoneLookup(e.target));
@@ -3961,6 +4008,7 @@
             syncInstallButtonsVisibility();
             ensureDefaultAdminExists();
             cleanupExpiredRooms();
+            separateBioStores();
             syncBlockedPhones();
             checkQueryRoomInvite();
 
