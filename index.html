@@ -276,8 +276,10 @@
             transform: translateY(-50%) translateX(-2px);
         }
     
-        /* Biometria sempre visível */
-        [data-bio-mobile="1"]{ display:flex !important; }
+        /* Biometria SÓ celular/tablet: escondida por padrão; o JS marca <html class="is-mobile"> quando é celular/tablet.
+           Não usa @media (pointer:coarse), porque muito celular/PWA não informa isso e o botão ficava morto. */
+        [data-bio-mobile="1"]{ display:none !important; }
+        html.is-mobile [data-bio-mobile="1"]{ display:flex !important; }
 </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1423,7 +1425,8 @@
             saveBlockedPhones(list);
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
         }
-        // Biometria é SÓ celular/tablet. No PC entra com o celular, sem biometria.
+        // Biometria é SÓ celular/tablet. Detecção ampla (toque, aparelho, largura) — NÃO só pointer:coarse,
+        // que falha em vários celulares/PWA e era o motivo de o botão não abrir a digital no celular.
         function isMobileDevice(){
             try{
                 if(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return true;
@@ -1433,11 +1436,8 @@
             }catch(e){}
             return false;
         }
+        function markMobileDevice(){ try{ document.documentElement.classList.toggle('is-mobile', isMobileDevice()); }catch(e){} }
         // ===== BIOMETRIA SEPARADA: jogador e admin NÃO se misturam =====
-        // Antes as duas usavam o mesmo nome de serviço 'Cacheta Online' e o login do jogador
-        // tentava qualquer digital do aparelho. Agora: serviço, chave e usuário separados.
-        // Jogador: RP 'Cacheta Online - Jogador', mapa só de jogador.
-        // Admin: RP 'Cacheta Online - Admin', chave só do admin, usuário 'admin'.
         function getAdminBioId(){ return localStorage.getItem('cacheta_vip_v6_admin_biometric') || ''; }
         function separateBioStores(){
             try{
@@ -1970,11 +1970,11 @@
         async function loginBiometric(){
             if(!isMobileDevice()){ showToast('Biometria é só no celular/tablet. No PC entre com o celular.', 'info'); return; }
             showToast('Abrindo a biometria do JOGADOR... confirme a digital.', 'info');
-            if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
+            if(!window.PublicKeyCredential){ showToast('Este celular/navegador não suporta biometria. Use o Chrome no Android ou Safari no iPhone.', 'error'); return; }
             separateBioStores();
             const map = migrateBioMap();
             const credIds = Object.keys(map);
-            if(!credIds.length){ showToast('Biometria do jogador ainda não cadastrada neste aparelho. Cadastre primeiro.', 'error'); return; }
+            if(!credIds.length){ showToast('Biometria do jogador ainda não cadastrada neste aparelho. Toque em Cadastrar biometria primeiro.', 'error'); return; }
             let assertion = null;
             try{
                 const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
@@ -4008,6 +4008,7 @@
             syncInstallButtonsVisibility();
             ensureDefaultAdminExists();
             cleanupExpiredRooms();
+            markMobileDevice();
             separateBioStores();
             syncBlockedPhones();
             checkQueryRoomInvite();
