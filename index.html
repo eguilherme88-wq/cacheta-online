@@ -1353,7 +1353,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1447,6 +1447,30 @@
             async lerSalas(){
                 if(!db) return [];
                 try{ const s = await getDocs(collection(db,'salas')); return s.docs.map(d => ({ id: d.id, ...d.data() })); }catch(e){ return []; }
+            },
+            // Partida compartilhada: um documento por sala (salas/g_<id>) com versao. Todos os aparelhos leem o mesmo baralho e a mesma vira.
+            async publicarPartida(roomId, baseV, str, fresh){
+                if(!db || !roomId) return { ok:false };
+                try{
+                    const ref = doc(collection(db,'salas'), 'g_' + roomId);
+                    let newV = 0;
+                    await runTransaction(db, async (tx) => {
+                        const snap = await tx.get(ref);
+                        const cur = snap.exists() ? (snap.data().v || 0) : 0;
+                        if(!fresh && cur !== baseV){ const e = new Error('conflito'); e.conflito = true; throw e; }
+                        newV = cur + 1;
+                        tx.set(ref, { v:newV, game:str, roomId, updatedAt: Date.now() });
+                    });
+                    return { ok:true, v:newV };
+                }catch(e){ return { ok:false, conflito: Boolean(e && e.conflito) }; }
+            },
+            async lerPartida(roomId){
+                if(!db || !roomId) return null;
+                try{ const s = await getDoc(doc(collection(db,'salas'), 'g_' + roomId)); return s.exists() ? s.data() : null; }catch(e){ return null; }
+            },
+            ouvirPartida(roomId, cb){
+                if(!db || !roomId) return null;
+                try{ return onSnapshot(doc(collection(db,'salas'), 'g_' + roomId), (snap) => { if(snap.exists()) cb(snap.data()); }, (err) => console.warn('Escuta da partida falhou', err)); }catch(e){ return null; }
             },
             async excluirSala(id){
                 if(!db || !id) return;
@@ -2999,7 +3023,8 @@
                 `${state.currentUser.nickname} convidou você para jogar!`,
                 `• Código da Sala: *${room.code}*`,
                 `• Pontos iniciais: ${room.startPoints} pts | ${betText}`,
-                `• Acessar: ${joinUrl}`
+                `• Acessar: ${joinUrl}`,
+                `📱 Já tem o app instalado? Abra o app e digite o código *${room.code}* em "Entrar em Sala Existente".`
             ].join('\n');
 
             const waUrl = waPhone
@@ -3014,7 +3039,7 @@
             if (!state.currentUser) return;
             try{
                 const now = Date.now();
-                if(!window._lastRoomCloudSync || now - window._lastRoomCloudSync > 15000){
+                if(!window._lastRoomCloudSync || now - window._lastRoomCloudSync > (state.activeRoomId ? 4000 : 15000)){
                     window._lastRoomCloudSync = now;
                     syncRoomsFromCloud().then(ch => { if(ch) renderLobby(); });
                 }
@@ -3240,7 +3265,9 @@
             setupRound(1);
         }
 
-        function startMatchFromRoom() {
+        async function startMatchFromRoom() {
+            // Traz da nuvem quem já entrou na sala em outros aparelhos antes de montar a mesa.
+            try{ await syncRoomsFromCloud(); }catch(e){}
             const rooms = cleanupExpiredRooms();
             const room = rooms.find(r => r.id === state.activeRoomId);
             if (!room || room.players.length < 2) {
@@ -3250,7 +3277,9 @@
 
             room.status = 'playing';
             room.lastActivityAt = Date.now();
+            room.updatedAt = Date.now();
             saveRooms(rooms);
+            try{ window.CachetaFirebase?.salvarSala(room); }catch(e){}
 
             const players = room.players.map(p => ({
                 id: p.id,
@@ -3265,6 +3294,10 @@
             }));
 
             state.game = {
+                gid: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                hostId: room.hostId,
+                v: 0,
+                _fresh: true,
                 roomId: room.id,
                 code: room.code,
                 startPoints: room.startPoints,
@@ -3294,6 +3327,7 @@
             if (!g) return;
 
             g.roundNumber = roundNum;
+            g._force = true;
             g.roundEnded = false;
             g.firstPlayMade = false;
             g.turnPhase = 'draw';
@@ -3362,6 +3396,7 @@
             playTone(340, 0.12);
             showToast('Você desistiu antes da 1ª jogada e perdeu apenas 1 ponto (-1 pt).', 'info');
 
+            if(state.game) state.game._force = true;
             checkSingleRemainingPlayerOrAdvance();
             renderGame();
         }
@@ -3371,6 +3406,7 @@
             playTone(620, 0.07);
             renderGame();
             scheduleBotTurnIfNeeded();
+            if(state.game){ state.game._force = true; renderGame(); }
         }
 
         function getHumanPlayer() {
@@ -3410,6 +3446,7 @@
             document.getElementById('surrender-decision-box').classList.add('hidden');
             insertCardIntoPlayerSlots(human, card);
             g.turnPhase = 'discard';
+            g._force = true;
             playTone(640, 0.07);
             renderGame();
         }
@@ -3431,6 +3468,7 @@
             document.getElementById('surrender-decision-box').classList.add('hidden');
             insertCardIntoPlayerSlots(human, card);
             g.turnPhase = 'discard';
+            g._force = true;
             playTone(680, 0.07);
             renderGame();
         }
@@ -3621,8 +3659,12 @@
                 p.points = Math.min(p.points, maxPts);
             });
 
+            g.lastWinnerId = winner.id;
+            g.lastLoserIds = losers.map(l => l.id);
+            g._force = true;
             playTone(880, 0.16);
             showRoundEndModal(winner, losers);
+            syncMaybePublish();
         }
 
         function checkSingleRemainingPlayerOrAdvance() {
@@ -3659,6 +3701,7 @@
             g.turnPhase = 'draw';
             renderGame();
             scheduleBotTurnIfNeeded();
+            g._force = true;
             renderGame();
         }
 
@@ -3754,6 +3797,11 @@
         function endMatch(champion) {
             const g = state.game;
             if (!g) return;
+            if (!_applyingRemote && g.roomId && g.players.filter(p => !p.isBot).length > 1) {
+                g.ended = true; g.championId = champion ? champion.id : null;
+                try{ window.CachetaFirebase?.publicarPartida(g.roomId, g.v || 0, gameForSync(g), true); }catch(e){}
+            }
+            _leftGid = g.gid || null;
 
             const players = loadPlayers();
             g.players.forEach(gp => {
@@ -3793,6 +3841,7 @@
         }
 
         function leaveGameToLobby() {
+            if (state.game) _leftGid = state.game.gid || null;
             if (state.game && state.game.roomId) {
                 const rooms = loadRooms();
                 const rm = rooms.find(r => r.id === state.game.roomId);
@@ -4052,7 +4101,145 @@
 
             renderChatMessages();
             syncRightChatVisibility();
+            syncMaybePublish();
         }
+
+        /* =====================================================================
+           SINCRONIZAÇÃO DA PARTIDA ENTRE APARELHOS
+           Cada jogada é publicada na nuvem (com número de versão) e os outros aparelhos
+           recebem na hora o MESMO baralho, a MESMA vira/coringa e a vez de cada jogador.
+           ===================================================================== */
+        let _syncUnsub = null, _syncRoomId = null, _applyingRemote = false;
+        let _lastSyncedStr = '', _leftGid = null, _publishing = false, _publishQueued = false, _inviteConsumed = false;
+
+        function gameForSync(g) {
+            const c = JSON.parse(JSON.stringify(g));
+            delete c.chat; delete c.v; delete c._force; delete c._fresh;
+            return JSON.stringify(c);
+        }
+
+        function syncMaybePublish() {
+            const g = state.game;
+            if (!g || !g.roomId || _applyingRemote || !g._force) return;
+            if (g.players.filter(p => !p.isBot).length < 2) { g._force = false; return; }
+            if (!window.CachetaFirebase?.publicarPartida) return;
+            const fresh = Boolean(g._fresh);
+            const str = gameForSync(g);
+            if (!fresh && str === _lastSyncedStr) { g._force = false; return; }
+            g._force = false;
+            syncPublish(str, fresh);
+        }
+
+        async function syncPublish(str, fresh) {
+            if (_publishing) { _publishQueued = true; if (state.game) state.game._force = true; return; }
+            const g = state.game;
+            if (!g) return;
+            _publishing = true;
+            try {
+                const r = await window.CachetaFirebase.publicarPartida(g.roomId, g.v || 0, str, fresh);
+                if (r.ok) {
+                    if (state.game && state.game.gid === g.gid) { state.game.v = r.v; state.game._fresh = false; }
+                    _lastSyncedStr = str;
+                } else if (r.conflito) {
+                    // Outro jogador jogou antes: descarta a versão local e pega a da nuvem.
+                    const d = await window.CachetaFirebase.lerPartida(g.roomId);
+                    if (d) syncApplyRemote(d);
+                } else {
+                    if (state.game) state.game._force = true;
+                    showToast('Sem conexão com a nuvem: sua jogada ainda não chegou aos outros jogadores.', 'error');
+                }
+            } finally {
+                _publishing = false;
+                if (_publishQueued) { _publishQueued = false; if (state.game) state.game._force = true; syncMaybePublish(); }
+            }
+        }
+
+        function cardKeys(p) { return getPlayerAllCards(p).map(c => c.id).sort().join('|'); }
+
+        function syncApplyRemote(data) {
+            try {
+                if (!data || !data.game || !state.currentUser || state.currentUser.isAdmin) return;
+                let rg; try { rg = JSON.parse(data.game); } catch (e) { return; }
+                const rv = data.v || 0;
+                const cur = state.game;
+                const sameGame = Boolean(cur && cur.gid && cur.gid === rg.gid);
+                if (sameGame && (cur.v || 0) >= rv) return;
+                const me = state.currentUser;
+                const meRemote = rg.players.find(p => p.id === me.id && !p.isBot);
+                if (!meRemote) return;
+                if (!sameGame) {
+                    if (rg.ended) return;
+                    if (rg.gid && rg.gid === _leftGid) return;
+                    if (Date.now() - (data.updatedAt || 0) > 6 * 3600 * 1000) return;
+                }
+                const prevRoundEnded = sameGame ? Boolean(cur.roundEnded) : false;
+                const prevRound = sameGame ? cur.roundNumber : 0;
+
+                // Mantém a ordem da MINHA mão (organizada aqui) se as cartas forem as mesmas.
+                if (sameGame) {
+                    const mine = cur.players.find(p => p.id === me.id);
+                    if (mine && cardKeys(mine) === cardKeys(meRemote)) meRemote.slots = mine.slots;
+                }
+                rg.chat = cur ? (cur.chat || []) : [];
+                rg.v = rv;
+
+                _applyingRemote = true;
+                try {
+                    state.game = rg;
+                    _lastSyncedStr = gameForSync(rg);
+                    if (rg.ended) {
+                        closeModal('modal-round-end');
+                        const champ = rg.players.find(p => p.id === rg.championId) || null;
+                        endMatch(champ);
+                        return;
+                    }
+                    if (!sameGame) {
+                        state.selectedHandCoord = null;
+                        state.chatRetracted = true; state.unreadChatCount = 0;
+                        showView('game');
+                        showToast('A partida começou! Boa sorte.', 'success');
+                    }
+                    if (sameGame && (rg.roundNumber !== prevRound)) state.selectedHandCoord = null;
+                    renderGame();
+                    const box = document.getElementById('surrender-decision-box');
+                    const h = getHumanPlayer();
+                    const showBox = Boolean(h && !h.surrendered && h.points > 0 && !rg.firstPlayMade && !rg.roundEnded);
+                    box?.classList.toggle('hidden', !showBox);
+                    if (rg.roundEnded && !prevRoundEnded) {
+                        const w = rg.players.find(p => p.id === rg.lastWinnerId) || rg.players[0];
+                        const l = (rg.lastLoserIds || []).map(id => rg.players.find(p => p.id === id)).filter(Boolean);
+                        showRoundEndModal(w, l);
+                    } else if (!rg.roundEnded) {
+                        closeModal('modal-round-end');
+                    }
+                } finally { _applyingRemote = false; }
+            } catch (e) { console.warn('Falha ao aplicar partida remota:', e); _applyingRemote = false; }
+        }
+
+        // Liga/desliga a escuta da partida conforme a sala ativa; também abre convites (?sala=CODIGO) sozinho.
+        setInterval(() => {
+            try {
+                const uid = state.currentUser && !state.currentUser.isAdmin;
+                const want = uid ? ((state.game && state.game.roomId) || state.activeRoomId || null) : null;
+                if (want !== _syncRoomId) {
+                    if (_syncUnsub) { try { _syncUnsub(); } catch (e) {} _syncUnsub = null; }
+                    _syncRoomId = null;
+                    if (want && window.CachetaFirebase?.ouvirPartida) {
+                        _syncUnsub = window.CachetaFirebase.ouvirPartida(want, syncApplyRemote);
+                        _syncRoomId = want;
+                    }
+                }
+                if (uid && !_inviteConsumed && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
+                    const sala = (new URLSearchParams(window.location.search).get('sala') || '').trim().toUpperCase();
+                    _inviteConsumed = true;
+                    if (sala) {
+                        const input = document.getElementById('join-room-code');
+                        if (input) { input.value = sala; handleJoinRoomByInput(); }
+                        try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+                    }
+                }
+            } catch (e) {}
+        }, 1000);
 
         /* =====================================================================
            VIEW SWITCHING & CENTRALIZED EVENT BINDING
@@ -4447,6 +4634,7 @@
                     renderLobby();
                 }
             }, 30000);
+            setInterval(() => { if (state.currentUser && !state.currentUser.isAdmin && !state.game && state.activeRoomId && !document.getElementById('view-lobby')?.classList.contains('hidden')) renderLobby(); }, 5000);
         });
     </script>
 </body>
