@@ -1246,7 +1246,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1278,6 +1278,10 @@
             async salvarSenhaAdmin(pass){
                 if(!db) return false;
                 try{ await setDoc(doc(db,'config','admin'), { senhaAdmin: pass, atualizadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou senha admin:', e); return false; }
+            },
+            async lerParticipantes(){
+                if(!db) return [];
+                try{ const s = await getDocs(collection(db,'participantes')); return s.docs.map(d => ({ id:d.id, ...d.data() })); }catch(e){ console.warn('Nao leu participantes:', e); return []; }
             },
             async lerSenhaAdmin(){
                 if(!db) return null;
@@ -1347,6 +1351,13 @@
         function normalizeDigits(val) {
             return String(val || '').replace(/\D+/g, '');
         }
+        // Celular canônico: tira o 9 extra do DDD+9, assim (47) 9927-4056 == (47) 99927-4056
+        function canonicalPhone(val){
+            let d = normalizeDigits(val);
+            if(d.length === 11 && d[2] === '9') d = d.slice(0,2) + d.slice(3);
+            return d;
+        }
+        function samePhone(a,b){ return canonicalPhone(a) === canonicalPhone(b) && canonicalPhone(a).length >= 10; }
 
         function formatPhoneBR(val) {
             const digits = normalizeDigits(val).slice(0, 11);
@@ -1703,7 +1714,7 @@
             icon.className = show ? 'fa-regular fa-eye-slash text-xs' : 'fa-regular fa-eye text-xs';
         }
 
-        function handlePhoneLookup(input) {
+        async function handlePhoneLookup(input) {
             input.value = formatPhoneBR(input.value);
             const digits = normalizeDigits(input.value);
             const msgEl = document.getElementById('auth-lookup-msg');
@@ -1719,7 +1730,21 @@
                 return;
             }
 
-            const found = loadPlayers().find(p => normalizeDigits(p.phone) === digits);
+            let found = loadPlayers().find(p => samePhone(p.phone, digits));
+            if(!found){
+                // Não achou neste aparelho? Procura na nuvem (cadastro feito no celular aparece no PC)
+                try{
+                    const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
+                    const c = cloud.find(p => samePhone(p.telefone || p.phone, digits));
+                    if(c){
+                        found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
+                        // Salva neste aparelho para da próxima vez achar na hora
+                        const _pl = loadPlayers();
+                        if(!_pl.some(p => samePhone(p.phone, digits))){ _pl.push(found); savePlayers(_pl); }
+                        msgEl.textContent = 'Cadastro encontrado na nuvem: ' + (found.nickname || found.name) + '.';
+                    }
+                }catch(e){}
+            }
             badgeEl.classList.remove('hidden');
 
             if (found) {
@@ -1882,7 +1907,7 @@
                 const digits = map[usedId] || map[Object.keys(map).find(k=>k===usedId)] || '';
                 if(!digits){ showToast('Biometria OK, mas não achei o cadastro ligado a ela.', 'error'); return; }
                 const players = loadPlayers();
-                let player = players.find(p => normalizeDigits(p.phone) === digits);
+                let player = players.find(p => samePhone(p.phone, digits));
                 if(!player){ showToast('Biometria OK, mas cadastro não encontrado neste aparelho. Complete o cadastro.', 'info'); return; }
                 if(player.active === false){ showToast('Acesso bloqueado pelo Administrador.', 'error'); return; }
                 state.currentUser = player;
@@ -1892,7 +1917,7 @@
             }catch(e){ showToast('Biometria não confirmada.', 'error'); }
         }
 
-        function handleAuthSubmit(event) {
+        async function handleAuthSubmit(event) {
             event.preventDefault();
             const rawPhone = document.getElementById('auth-phone').value;
             const digits = normalizeDigits(rawPhone);
@@ -1907,7 +1932,15 @@
             }
             // Se já existe cadastro com esse celular, entra SÓ com o celular (nome/data não são obrigatórios)
             const playersPre = loadPlayers();
-            const existingPlayer = playersPre.find(p => normalizeDigits(p.phone) === digits);
+            let existingPlayer = playersPre.find(p => samePhone(p.phone, digits));
+            if(!existingPlayer){
+                try{
+                    const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
+                    const c = cloud.find(p => samePhone(p.telefone || p.phone, digits));
+                    if(c){ existingPlayer = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
+                        playersPre.push(existingPlayer); savePlayers(playersPre); }
+                }catch(e){}
+            }
             const isNewPlayer = !existingPlayer;
             if (isNewPlayer) {
                 if (!name) { showToast('Informe o nome completo.', 'error'); return; }
@@ -2804,6 +2837,7 @@
             if (!g) return;
 
             g.roundNumber = roundNum;
+            g.roundEnded = false;
             g.firstPlayMade = false;
             g.turnPhase = 'draw';
             state.selectedHandCoord = null;
@@ -3113,6 +3147,8 @@
         function finishRoundWithWinner(winner) {
             const g = state.game;
             if (!g) return;
+            if (g.roundEnded) return;
+            g.roundEnded = true;
 
             // Regra: máximo = pontos iniciais (10). Vencedor CONTINUA com o que tem, sem passar do máximo.
             const maxPts = g.startPoints || 10;
@@ -3218,6 +3254,7 @@
 
         function showRoundEndModal(winner, losers) {
             const g = state.game;
+            const maxPts = g.startPoints || 10;
             document.getElementById('round-end-title').textContent = `${winner.nickname} bateu a rodada!`;
             const loserText = losers.length
                 ? `Perderam 2 pontos (-2 pts): ${losers.map(l => l.nickname).join(', ')}.`
