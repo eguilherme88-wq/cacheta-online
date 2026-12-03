@@ -1353,7 +1353,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1363,7 +1363,11 @@
           appId: "1:277452761060:web:72d9ac5771f9ec616049f1"
         };
         let db = null;
-        try { db = getFirestore(initializeApp(firebaseConfig)); } catch(e){ console.warn('Firebase indisponivel', e); }
+        try {
+            const _app = initializeApp(firebaseConfig);
+            try { db = initializeFirestore(_app, { experimentalAutoDetectLongPolling: true }); } catch(e){ db = getFirestore(_app); }
+        } catch(e){ console.warn('Firebase indisponivel', e); }
+        const _knownV = {}; // última versão da partida vista pelo ouvinte em tempo real
         window.CachetaFirebase = {
             async salvarParticipante(player){
                 if(!db) return;
@@ -1453,6 +1457,15 @@
                 if(!db || !roomId) return { ok:false };
                 try{
                     const ref = doc(collection(db,'salas'), 'g_' + roomId);
+                    if(!fresh && _knownV[roomId] === baseV){
+                        // Caminho rápido: o ouvinte em tempo real já mostra que ninguém jogou depois de nós.
+                        try{
+                            const nv = baseV + 1;
+                            await Promise.race([ setDoc(ref, { v:nv, game:str, roomId, updatedAt: Date.now() }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)) ]);
+                            _knownV[roomId] = nv;
+                            return { ok:true, v:nv };
+                        }catch(e){ /* cai para a transação segura abaixo */ }
+                    }
                     let newV = 0;
                     await runTransaction(db, async (tx) => {
                         const snap = await tx.get(ref);
@@ -1470,7 +1483,7 @@
             },
             ouvirPartida(roomId, cb){
                 if(!db || !roomId) return null;
-                try{ return onSnapshot(doc(collection(db,'salas'), 'g_' + roomId), (snap) => { if(snap.exists()) cb(snap.data()); }, (err) => console.warn('Escuta da partida falhou', err)); }catch(e){ return null; }
+                try{ return onSnapshot(doc(collection(db,'salas'), 'g_' + roomId), (snap) => { if(snap.exists()){ const d = snap.data(); if(typeof d.v === 'number') _knownV[roomId] = Math.max(_knownV[roomId] || 0, d.v); cb(d); } }, (err) => console.warn('Escuta da partida falhou', err)); }catch(e){ return null; }
             },
             async excluirSala(id){
                 if(!db || !id) return;
@@ -4208,7 +4221,13 @@
             if (!g) return;
             _publishing = true;
             try {
+                const _t0 = performance.now();
                 const r = await window.CachetaFirebase.publicarPartida(g.roomId, g.v || 0, str, fresh);
+                window._lat = window._lat || {};
+                window._lat.send = Math.round(performance.now() - _t0);
+                window._lat.size = Math.round(str.length / 1024);
+                if (window._lat.send > 1500) console.warn('Envio da jogada lento:', window._lat.send, 'ms,', window._lat.size, 'KB');
+                updateLatencyBadge();
                 if (r.ok) {
                     if (state.game && state.game.gid === g.gid) { state.game.v = r.v; state.game._fresh = false; }
                     _lastSyncedStr = str;
@@ -4226,6 +4245,19 @@
             }
         }
 
+        function updateLatencyBadge() {
+            try {
+                const room = document.getElementById('game-room-badge');
+                if (!room) return;
+                let b = document.getElementById('game-latency-badge');
+                if (!b) { b = document.createElement('span'); b.id = 'game-latency-badge'; b.className = 'text-[10px] font-mono text-theme-dim ml-2'; room.insertAdjacentElement('afterend', b); }
+                const L = window._lat || {};
+                const col = (ms) => ms == null ? '' : (ms < 800 ? 'text-emerald-400' : (ms < 2000 ? 'text-amber-400' : 'text-rose-400'));
+                b.innerHTML = `<i class="fa-solid fa-gauge-high"></i> envio <span class="${col(L.send)}">${L.send != null ? L.send + ' ms' : '—'}</span> • chegada <span class="${col(L.recv)}">${L.recv != null ? L.recv + ' ms' : '—'}</span>`;
+                b.title = 'Envio: tempo para gravar sua jogada na nuvem. Chegada: tempo entre o outro jogador gravar e seu aparelho receber (aproximado, depende do relógio dos aparelhos).' + (L.size ? ' Tamanho da partida: ' + L.size + ' KB.' : '');
+            } catch (e) {}
+        }
+
         function cardKeys(p) { return getPlayerAllCards(p).map(c => c.id).sort().join('|'); }
 
         function syncApplyRemote(data) {
@@ -4233,6 +4265,10 @@
                 if (!data || !data.game || !state.currentUser || state.currentUser.isAdmin) return;
                 let rg; try { rg = JSON.parse(data.game); } catch (e) { return; }
                 const rv = data.v || 0;
+                try {
+                    const _d = Date.now() - (data.updatedAt || 0);
+                    if (_d >= 0 && _d < 60000 && (!state.game || (state.game.v || 0) < rv)) { window._lat = window._lat || {}; window._lat.recv = _d; }
+                } catch (e) {}
                 const cur = state.game;
                 const sameGame = Boolean(cur && cur.gid && cur.gid === rg.gid);
                 if (sameGame && (cur.v || 0) >= rv) return;
@@ -4279,6 +4315,7 @@
                         playTone(300, 0.15);
                     });
                     renderGame();
+                    updateLatencyBadge();
                     const box = document.getElementById('surrender-decision-box');
                     const h = getHumanPlayer();
                     const showBox = Boolean(h && !h.surrendered && h.points > 0 && !rg.firstPlayMade && !rg.roundEnded);
