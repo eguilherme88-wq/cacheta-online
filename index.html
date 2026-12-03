@@ -3787,7 +3787,7 @@
             const scoresEl = document.getElementById('round-end-scores');
             scoresEl.innerHTML = g.players.map(p => `
                 <div class="vip-subtle rounded-xl px-3.5 py-2 flex items-center justify-between text-xs sm:text-sm">
-                    <span class="font-bold text-theme-main">${escapeHtml(p.nickname)} ${p.surrendered ? '<span class="text-xs text-amber-400">(Desistiu -1 pt)</span>' : ''}</span>
+                    <span class="font-bold text-theme-main">${escapeHtml(p.nickname)} ${p.left ? '<span class="text-xs text-slate-400">(Saiu)</span>' : (p.points <= 0 ? '<span class="text-xs text-rose-400 font-black">(PIFADO)</span>' : (p.surrendered ? '<span class="text-xs text-amber-400">(Desistiu -1 pt)</span>' : ''))}</span>
                     <span class="font-black ${p.points > 0 ? 'text-emerald-400' : 'text-rose-400'}">${p.points} pts</span>
                 </div>
             `).join('');
@@ -3860,6 +3860,25 @@
 
         function leaveGameToLobby() {
             if (state.game) _leftGid = state.game.gid || null;
+            try {
+                const g = state.game, me = getHumanPlayer();
+                if (g && g.roomId && me && !me.left && !g.ended && g.players.filter(x => !x.isBot).length >= 2) {
+                    // Quem sai da mesa fica fora da partida (zera os pontos) para não travar a vez dos outros.
+                    me.left = true;
+                    me.points = 0;
+                    me.surrendered = true;
+                    g._force = true;
+                    if (!g.roundEnded) {
+                        const wasMyTurn = g.players[g.turnIndex] && g.players[g.turnIndex].id === me.id;
+                        const active = g.players.filter(x => !x.surrendered && x.points > 0);
+                        if (active.length === 1) finishRoundWithWinner(active[0]);
+                        else if (wasMyTurn) advanceTurnAndRender();
+                        closeModal('modal-round-end');
+                    }
+                    g._force = true;
+                    syncMaybePublish();
+                }
+            } catch (e) { console.warn('Falha ao avisar saida da mesa', e); }
             if (state.game && state.game.roomId) {
                 const rooms = loadRooms();
                 const rm = rooms.find(r => r.id === state.game.roomId);
@@ -4044,19 +4063,54 @@
             const oppGrid = document.getElementById('game-opponents-grid');
             const opponents = g.players.filter(p => !human || p.id !== human.id);
             oppGrid.innerHTML = opponents.map(p => {
-                const isTurn = turnPlayer && turnPlayer.id === p.id && !p.surrendered;
+                const isTurn = turnPlayer && turnPlayer.id === p.id && !p.surrendered && p.points > 0;
+                const isOut = p.points <= 0;
+                const statusBadge = p.left
+                    ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-500/25 text-slate-300 text-[10px] font-black uppercase">Saiu</span>'
+                    : (isOut ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-rose-500/25 text-rose-400 text-[10px] font-black uppercase">Pifado</span>' : '');
                 return `
-                    <div class="vip-card rounded-2xl p-3 ${isTurn ? 'ring-2 ring-amber-400' : ''}">
+                    <div class="vip-card rounded-2xl p-3 ${isTurn ? 'ring-2 ring-amber-400' : ''} ${isOut ? 'opacity-60' : ''}">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}</span>
+                            <span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}${statusBadge}</span>
                             <span class="font-black text-xs sm:text-sm ${p.points > 0 ? 'text-emerald-400' : 'text-rose-400'}">${p.points} pts</span>
                         </div>
                         <div class="text-[11px] text-theme-muted mt-1">
-                            ${p.surrendered ? 'Desistiu (-1 pt)' : `${getPlayerAllCards(p).length} cartas`}
+                            ${p.left ? 'Saiu da mesa' : (isOut ? 'Pifado — fora da partida' : (p.surrendered ? 'Desistiu (-1 pt)' : `${getPlayerAllCards(p).length} cartas`))}
                         </div>
                     </div>
                 `;
             }).join('');
+
+            // Barra "Pifados": todos veem quem já está fora da partida
+            try {
+                let bar = document.getElementById('game-pifados-bar');
+                if (!bar) {
+                    bar = document.createElement('div');
+                    bar.id = 'game-pifados-bar';
+                    oppGrid.parentNode.insertBefore(bar, oppGrid);
+                }
+                const pifados = g.players.filter(x => x.points <= 0 && !x.left);
+                const saiu = g.players.filter(x => x.left);
+                const parts = [];
+                if (pifados.length) parts.push(`<span class="text-rose-400 font-black"><i class="fa-solid fa-skull-crossbones"></i> Pifados:</span> ${pifados.map(x => escapeHtml(x.nickname) + (human && x.id === human.id ? ' (você)' : '')).join(', ')}`);
+                if (saiu.length) parts.push(`<span class="text-slate-300 font-black"><i class="fa-solid fa-door-open"></i> Saíram:</span> ${saiu.map(x => escapeHtml(x.nickname)).join(', ')}`);
+                bar.className = parts.length ? 'vip-card rounded-2xl px-3 py-2 mb-2 text-xs text-theme-main flex flex-wrap gap-x-4 gap-y-1' : 'hidden';
+                bar.innerHTML = parts.join('');
+
+                // Avisa quando alguém acabou de pifar (vale para todos os aparelhos)
+                if (window._pifSeenGid !== g.gid) { window._pifSeenGid = g.gid; window._pifSeen = new Set(g.players.filter(x => x.points <= 0).map(x => x.id)); }
+                g.players.forEach(x => {
+                    if (x.points <= 0 && !x.left && !window._pifSeen.has(x.id)) {
+                        window._pifSeen.add(x.id);
+                        const mine = human && x.id === human.id;
+                        const msg = mine ? 'Você pifou! Zerou os pontos e está fora da partida.' : `${x.nickname} pifou! Está fora da partida.`;
+                        showToast(msg, mine ? 'error' : 'info');
+                        addChatMessage('Sistema', msg, true);
+                        playTone(220, 0.2);
+                    }
+                    if (x.left) window._pifSeen.add(x.id);
+                });
+            } catch (e) { console.warn('Barra de pifados falhou', e); }
 
             document.getElementById('deck-count-label').textContent = `${g.deck.length} cartas`;
             const viraSlot = document.getElementById('vira-card-slot');
@@ -4200,6 +4254,7 @@
                 }
                 rg.chat = cur ? (cur.chat || []) : [];
                 rg.v = rv;
+                const newlyLeft = sameGame ? rg.players.filter(x => x.left && x.id !== me.id && !(cur.players.find(q => q.id === x.id) || {}).left) : [];
 
                 _applyingRemote = true;
                 try {
@@ -4218,6 +4273,11 @@
                         showToast('A partida começou! Boa sorte.', 'success');
                     }
                     if (sameGame && (rg.roundNumber !== prevRound)) state.selectedHandCoord = null;
+                    newlyLeft.forEach(x => {
+                        showToast(`${x.nickname} saiu da mesa.`, 'info');
+                        addChatMessage('Sistema', `${x.nickname} saiu da mesa.`, true);
+                        playTone(300, 0.15);
+                    });
                     renderGame();
                     const box = document.getElementById('surrender-decision-box');
                     const h = getHumanPlayer();
