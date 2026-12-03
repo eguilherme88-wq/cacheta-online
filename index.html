@@ -400,9 +400,9 @@
                     <div class="vip-card rounded-3xl p-5 sm:p-7 space-y-4">
                         <div class="flex items-start justify-between gap-3">
                             <div>
-                                <h2 class="text-xl sm:text-2xl font-black text-theme-main">Cadastro / Acesso do Jogador</h2>
+                                <h2 class="text-xl sm:text-2xl font-black text-theme-main">Acesso do Jogador</h2>
                                 <p class="text-xs sm:text-sm text-theme-muted">
-                                    Digite seu celular para carregar ou criar seu perfil
+                                    Digite seu celular ou entre com biometria
                                 </p>
                             </div>
                             
@@ -424,11 +424,12 @@
                                 <p id="auth-lookup-msg" class="text-xs text-amber-400 mt-1 min-h-[16px] font-medium"></p>
                             </div>
 
+                            <div id="register-fields" class="hidden space-y-3.5">
                             <div>
                                 <label for="auth-name" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
                                     NOME COMPLETO *
                                 </label>
-                                <input id="auth-name" type="text" required maxlength="60"
+                                <input id="auth-name" type="text" maxlength="60"
                                     placeholder="Ex: Carlos Eduardo Silva"
                                     class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
                             </div>
@@ -446,7 +447,7 @@
                                 <label for="auth-birth" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
                                     DATA DE NASCIMENTO *
                                 </label>
-                                <input id="auth-birth" type="text" required maxlength="10" inputmode="numeric"
+                                <input id="auth-birth" type="text" maxlength="10" inputmode="numeric"
                                     placeholder="26/02/1978"
                                     class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
                             </div>
@@ -458,6 +459,7 @@
                                 <input id="auth-pix" type="text" maxlength="80"
                                     placeholder="Ex: cadu@email.com, celular ou chave aleatória"
                                     class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
                             </div>
 
                             <!-- Admin Password Box -->
@@ -483,9 +485,10 @@
 
                             <button id="btn-auth-submit" type="submit"
                                 class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm shadow-lg action-btn">
-                                Entrar no Salão de Salas
+                                Entrar
                             </button>
                         
+                            <button id="btn-show-register" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/60 py-3 text-sm font-black text-amber-300">Cadastre-se</button>
                             <!-- ENTRAR SÓ COM CELULAR / BIOMETRIA -->
                             <div class="space-y-2 pt-1">
                                 <button id="btn-biometric-login" data-bio-mobile="1" type="button"
@@ -497,7 +500,7 @@
                                     Cadastrar biometria neste aparelho (só 1ª vez precisa do celular)
                                 </button>
                                 <p id="bio-status-player" class="text-[11px] text-center text-emerald-400 font-bold hidden">✓ Biometria cadastrada neste aparelho</p>
-                                <p class="text-[11px] text-theme-dim text-center">Depois do primeiro cadastro, é só digitar o celular e entrar. Ou use a biometria.</p>
+                                <p class="text-[11px] text-theme-dim text-center">Novo por aqui? Toque em Cadastre-se e preencha seus dados.</p>
                             </div>
 
                             <!-- LOGIN ADMINISTRADOR - SEPARADO -->
@@ -1604,20 +1607,12 @@
         function loadPlayers() {
             // Lena volta como JOGADORA normal: tira só o cargo de admin, NÃO apaga ela da lista
             try{
-                const raw = JSON.parse(localStorage.getItem(KEYS.PLAYERS) || '[]');
-                let changed = false;
-                raw.forEach(p => {
-                    if(normalizeDigits(p.phone) === '11999990000'){
-                        if(p.isAdmin){ p.isAdmin = false; changed = true; }
-                        // Se era o jogador-fantasma "Administrador / Admin VIP", devolve os dados reais da Lena
-                        if(/administrador/i.test(p.name||'') || /admin vip/i.test(p.nickname||'')){
-                            p.name = 'Helena Nunes Guilherme'; p.nickname = 'Lena';
-                            if(!p.pixKey) p.pixKey = 'helenanunesguilherme@hotmail.com';
-                            p.active = true; changed = true;
-                        }
-                    }
-                });
-                if(changed){ localStorage.setItem(KEYS.PLAYERS, JSON.stringify(raw)); }
+                // Cadastro da Lena (11) 99999-0000 excluído: admin não é jogadora e não volta à lista.
+                const raw0 = JSON.parse(localStorage.getItem(KEYS.PLAYERS) || '[]');
+                const filtered0 = raw0.filter(x => normalizeDigits(x.phone||'') !== '11999990000' && !(x.id==='usr_11999990000'));
+                if(filtered0.length !== raw0.length){ localStorage.setItem(KEYS.PLAYERS, JSON.stringify(filtered0)); }
+                // Limpa biometria vinculada a esse celular
+                try{ const m=getBioMap(); let ch=false; Object.keys(m).forEach(k=>{ if(normalizeDigits(m[k])==='11999990000'){ delete m[k]; ch=true; } }); if(ch) saveBioMap(m); }catch(e){}
             }catch(e){}
             try {
                 const raw = localStorage.getItem(KEYS.PLAYERS);
@@ -1633,27 +1628,9 @@
         }
 
         function ensureDefaultAdminExists() {
-            // Admin NÃO é jogador - não criar jogador-fantasma. Só garante que a Lena continue na lista como jogadora normal.
-            const players = loadPlayers();
-            const exists = players.some(p => normalizeDigits(p.phone) === '11999990000');
-            if (!exists) {
-                players.unshift({
-                    id: 'usr_11999990000',
-                    phone: '(11) 99999-0000',
-                    name: 'Helena Nunes Guilherme',
-                    nickname: 'Lena',
-                    pixKey: 'helenanunesguilherme@hotmail.com',
-                    isAdmin: false,
-                    active: true,
-                    favorites: [],
-                    wins: 0,
-                    gamesPlayed: 0,
-                    createdAt: Date.now()
-                });
-                savePlayers(players);
-            }
+            // Não cria mais nenhum jogador padrão. O cadastro da Lena foi excluído.
+            try{ const pl = JSON.parse(localStorage.getItem(KEYS.PLAYERS) || '[]'); const f = pl.filter(x => normalizeDigits(x.phone||'') !== '11999990000'); if(f.length!==pl.length) localStorage.setItem(KEYS.PLAYERS, JSON.stringify(f)); }catch(e){}
         }
-
         function loadRooms() {
             try {
                 const raw = localStorage.getItem(KEYS.ROOMS);
@@ -1731,6 +1708,7 @@
             }
 
             let found = loadPlayers().find(p => samePhone(p.phone, digits));
+            if(found && normalizeDigits(found.phone)==='11999990000'){ found = null; }
             if(!found){
                 // Não achou neste aparelho? Procura na nuvem (cadastro feito no celular aparece no PC)
                 try{
@@ -1812,8 +1790,7 @@
                 await navigator.credentials.get({ publicKey:{ challenge, allowCredentials:[{id: Uint8Array.from(atob(savedId.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0)), type:'public-key'}], userVerification:'required', timeout:60000 } });
                 state.currentUser = { id:'admin', name:'Administrador', nickname:'Admin', phone:'', isAdmin:true, active:true };
                 localStorage.setItem(KEYS.CURRENT_USER, 'admin');
-                showToast('Bem-vindo, Administrador!', 'success'); showView('lobby'); renderLobby();
-                setTimeout(()=>{ if(typeof openModal==='function') openModal('modal-admin'); renderAdminModal(); }, 300);
+                showToast('Bem-vindo, Administrador!', 'success'); showView('admin');
             }catch(e){ showToast('Biometria do admin não confirmada.', 'error'); }
         }
         async function registerAdminBiometric(){
@@ -1840,10 +1817,7 @@
             localStorage.setItem(KEYS.CURRENT_USER, 'admin');
             playTone(740, 0.1);
             showToast('Bem-vindo, Administrador!', 'success');
-            showView('lobby');
-            renderLobby();
-            // Abre direto o painel de jogadores
-            setTimeout(()=>{ if(typeof openModal==='function') openModal('modal-admin'); renderAdminModal(); }, 300);
+            showView('admin');
         }
 
         // Mostra "Biometria cadastrada" e não deixa o aviso sumir
@@ -1919,6 +1893,8 @@
 
         async function handleAuthSubmit(event) {
             event.preventDefault();
+            // Celular da Lena excluído: não entra nem recadastra
+            if(normalizeDigits(document.getElementById('auth-phone').value) === '11999990000'){ showToast('Este cadastro foi excluído pelo Administrador.', 'error'); return; }
             const rawPhone = document.getElementById('auth-phone').value;
             const digits = normalizeDigits(rawPhone);
             const name = document.getElementById('auth-name').value.trim();
@@ -1942,6 +1918,13 @@
                 }catch(e){}
             }
             const isNewPlayer = !existingPlayer;
+            if (isNewPlayer && document.getElementById('register-fields')?.classList.contains('hidden')) {
+                document.getElementById('register-fields')?.classList.remove('hidden');
+                const b = document.getElementById('btn-show-register'); if(b) b.textContent = 'Voltar para Entrar';
+                showToast('Celular não cadastrado. Toque em Cadastre-se e complete nome, apelido, nascimento e PIX.', 'info');
+                document.getElementById('auth-name')?.focus();
+                return;
+            }
             if (isNewPlayer) {
                 if (!name) { showToast('Informe o nome completo.', 'error'); return; }
                 if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento)) {
@@ -3604,6 +3587,12 @@
             ['auth', 'lobby', 'game'].forEach(v => {
                 document.getElementById(`view-${v}`)?.classList.toggle('hidden', v !== viewName);
             });
+            if(viewName === 'admin'){
+                // Admin só vê o Painel do Administrador, nunca a tela do jogador
+                ['auth','lobby','game'].forEach(v => { document.getElementById(`view-${v}`)?.classList.add('hidden'); });
+                renderAdminModal(); openModal('modal-admin');
+                return;
+            }
 
             const loggedIn = Boolean(state.currentUser);
             document.getElementById('btn-header-logout')?.classList.toggle('hidden', !loggedIn);
@@ -3616,6 +3605,7 @@
                 showView('auth');
                 return;
             }
+            if (state.currentUser && state.currentUser.isAdmin) { showView('admin'); return; }
             if (state.game) {
                 showView('game');
                 renderGame();
@@ -3649,6 +3639,12 @@
             document.getElementById('btn-admin-biometric-register')?.addEventListener('click', registerAdminBiometric);
             document.getElementById('btn-biometric-register')?.addEventListener('click', registerBiometric);
             document.getElementById('btn-biometric-login')?.addEventListener('click', loginBiometric);
+            document.getElementById('btn-show-register')?.addEventListener('click', () => {
+                const rf = document.getElementById('register-fields'); const show = rf.classList.contains('hidden');
+                rf.classList.toggle('hidden', !show);
+                document.getElementById('btn-show-register').textContent = show ? 'Voltar para Entrar' : 'Cadastre-se';
+                if(show) document.getElementById('auth-name')?.focus();
+            });
             // Ao digitar celular já cadastrado, esconde nome/data e mostra "só celular"
             document.getElementById('auth-phone')?.addEventListener('input', () => { updateBiometricStatus();
                 const d = normalizeDigits(document.getElementById('auth-phone').value);
@@ -3811,7 +3807,7 @@
             });
 
             // Modals
-            document.getElementById('btn-close-admin')?.addEventListener('click', () => closeModal('modal-admin'));
+            document.getElementById('btn-close-admin')?.addEventListener('click', () => { closeModal('modal-admin'); if(state.currentUser && state.currentUser.isAdmin){ state.currentUser=null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); } });
             document.getElementById('admin-pass-form')?.addEventListener('submit', handleChangeAdminPassword);
             document.getElementById('btn-decline-bet')?.addEventListener('click', declineBetRoom);
             document.getElementById('btn-accept-bet')?.addEventListener('click', acceptBetRoom);
@@ -3858,7 +3854,7 @@
             const savedUserId = localStorage.getItem(KEYS.CURRENT_USER);
             if (savedUserId === 'admin') {
                 state.currentUser = { id:'admin', name:'Administrador', nickname:'Admin', phone:'', isAdmin:true, active:true };
-                showView('lobby'); renderLobby();
+                showView('admin');
             } else if (savedUserId) {
                 const found = loadPlayers().find(p => p.id === savedUserId && p.active !== false);
                 if (found) {
@@ -3874,7 +3870,7 @@
 
             inactivityInterval = setInterval(() => {
                 cleanupExpiredRooms();
-                if (state.currentUser && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
+                if (state.currentUser && !state.currentUser.isAdmin && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
                     renderLobby();
                 }
             }, 30000);
