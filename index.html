@@ -1446,7 +1446,7 @@
             },
             async lerSalas(){
                 if(!db) return [];
-                try{ const s = await getDocs(collection(db,'salas')); return s.docs.map(d => ({ id: d.id, ...d.data() })); }catch(e){ return []; }
+                try{ const s = await getDocs(collection(db,'salas')); return s.docs.map(d => ({ id: d.id, ...d.data() })); }catch(e){ return null; }
             },
             // Partida compartilhada: um documento por sala (salas/g_<id>) com versao. Todos os aparelhos leem o mesmo baralho e a mesma vira.
             async publicarPartida(roomId, baseV, str, fresh){
@@ -1474,7 +1474,10 @@
             },
             async excluirSala(id){
                 if(!db || !id) return;
-                try{ await deleteDoc(doc(collection(db,'salas'), id)); }catch(e){}
+                let ok = true;
+                try{ await deleteDoc(doc(collection(db,'salas'), id)); }catch(e){ ok = false; console.warn('Nao excluiu sala na nuvem:', e); }
+                try{ await deleteDoc(doc(collection(db,'salas'), 'g_' + id)); }catch(e){}
+                return ok;
             },
             async excluirAprovacaoPendente(phone){
                 if(!db) return;
@@ -2046,12 +2049,23 @@
         // Ganha a versão mais recente (updatedAt). Salas expiradas na nuvem são apagadas.
         async function syncRoomsFromCloud(){
             try{
-                const cloud = await Promise.race([ window.CachetaFirebase?.lerSalas?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 5000)) ]) || [];
-                if(!cloud.length) return false;
+                if(!window.CachetaFirebase?.lerSalas) return false;
+                const cloud = await Promise.race([ window.CachetaFirebase.lerSalas(), new Promise(res=>setTimeout(()=>res(null), 5000)) ]);
+                if(!Array.isArray(cloud)) return false; // erro/timeout: não mexe nas salas locais
                 const local = loadRooms();
                 const now = Date.now();
                 let changed = false;
                 const byId = new Map(local.map(r => [r.id, r]));
+                // Sala que sumiu da nuvem (fechada pelo administrador) sai daqui também.
+                // Salas criadas há poucos segundos ainda podem estar sendo enviadas, então são preservadas.
+                const cloudIds = new Set(cloud.filter(c => c && c.id && c.code).map(c => c.id));
+                for(const [id, r] of [...byId]){
+                    if(cloudIds.has(id)) continue;
+                    const recent = (now - Math.max(r.updatedAt || 0, r.createdAt || 0)) < 30000;
+                    if(recent) continue;
+                    byId.delete(id); changed = true;
+                    if(state.activeRoomId === id){ state.activeRoomId = null; try{ showToast('Esta sala foi fechada.', 'info'); }catch(e){} }
+                }
                 for(const c of cloud){
                     if(!c || !c.id || !c.code) continue;
                     const lastAct = c.lastActivityAt || c.createdAt || 0;
@@ -2528,9 +2542,13 @@
             showToast(`Jogador ${target.nickname} excluído. Para voltar, ele precisa pedir aprovação e você aprovar.`, 'success');
         }
 
-        function adminCloseRoom(roomId) {
+        async function adminCloseRoom(roomId) {
             const rooms = loadRooms().filter(r => r.id !== roomId);
             saveRooms(rooms);
+            try{
+                const ok = await window.CachetaFirebase?.excluirSala?.(roomId);
+                if(ok === false) showToast('A sala foi fechada aqui, mas não foi removida da nuvem. Verifique as regras do Firebase.', 'error');
+            }catch(e){}
             if (state.activeRoomId === roomId) {
                 state.activeRoomId = null;
             }
@@ -2544,7 +2562,7 @@
                 const now = Date.now();
                 if(!window._lastAdminCloudSync || now - window._lastAdminCloudSync > 15000){
                     window._lastAdminCloudSync = now;
-                    Promise.all([syncPlayersFromCloud(), syncPendingApprovals(), syncBlockedPhones()]).then(() => { if(!document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
+                    Promise.all([syncPlayersFromCloud(), syncPendingApprovals(), syncBlockedPhones(), syncRoomsFromCloud()]).then(() => { if(!document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
                 }
             }catch(e){}
             const players = loadPlayers();
