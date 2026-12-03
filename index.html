@@ -1210,7 +1210,10 @@
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between">
                         <h4 class="text-sm font-extrabold text-theme-main">Telefones Bloqueados</h4>
-                        <span id="admin-blocked-count" class="text-xs font-bold text-rose-400">0</span>
+                        <div class="flex items-center gap-2">
+                            <span id="admin-blocked-count" class="text-xs font-bold text-rose-400">0</span>
+                            <button id="btn-clear-blocked" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold action-btn">Limpar todos</button>
+                        </div>
                     </div>
                     <div id="admin-blocked-list" class="space-y-2"></div>
                 </div>
@@ -1462,6 +1465,7 @@
             BLOCKED: STORAGE_PREFIX + 'blocked_phones',
             PENDING: STORAGE_PREFIX + 'pending_approvals',
             WIPE_DONE: STORAGE_PREFIX + 'wipe_v1_done',
+            WIPE_BLOCKED: STORAGE_PREFIX + 'wipe_blocked_v2_done',
             THEME: STORAGE_PREFIX + 'theme',
             SOUND: STORAGE_PREFIX + 'sound',
             INSTALLED: STORAGE_PREFIX + 'app_installed',
@@ -1544,6 +1548,14 @@
         // (marcador em config/reset) para não apagar cadastros novos feitos depois da limpeza.
         async function executarLimpezaCadastros(){
             try{
+                // Limpa os BLOQUEADOS também: na versão anterior a limpeza geral não apagava a lista de
+                // bloqueados que fica em config/admin na nuvem, e a sincronização trazia os números de volta.
+                if(!localStorage.getItem(KEYS.WIPE_BLOCKED)){
+                    localStorage.removeItem(KEYS.BLOCKED);
+                    let ok = true;
+                    try{ const r = await window.CachetaFirebase?.salvarTelefonesBloqueados?.([]); if(r === false) ok = false; }catch(e){ ok = false; }
+                    if(ok) localStorage.setItem(KEYS.WIPE_BLOCKED, '1');
+                }
                 if(!localStorage.getItem(KEYS.WIPE_DONE)){
                     localStorage.removeItem(KEYS.PLAYERS);
                     localStorage.removeItem(KEYS.BLOCKED);
@@ -1560,6 +1572,7 @@
                 if(marker === 'timeout') return;
                 await window.CachetaFirebase?.limparTodosParticipantes?.();
                 await window.CachetaFirebase?.limparTodasAprovacoes?.();
+                await window.CachetaFirebase?.salvarTelefonesBloqueados?.([]);
                 await window.CachetaFirebase?.salvarResetRegistros?.();
             }catch(e){}
         }
@@ -1592,6 +1605,11 @@
             const list = getBlockedPhones().filter(b=>canonical11(b)!==c);
             saveBlockedPhones(list);
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
+        }
+        async function clearAllBlockedPhones(){
+            saveBlockedPhones([]);
+            try{ const r = await window.CachetaFirebase?.salvarTelefonesBloqueados?.([]); if(r === false) return false; }catch(e){ return false; }
+            return true;
         }
         function getPendingApprovals(){
             try{ const list = JSON.parse(localStorage.getItem(KEYS.PENDING) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
@@ -2236,7 +2254,6 @@
                     if(!passwordInput){ showToast('Informe sua senha para entrar.', 'error'); return; }
                     if((await hashSenha(passwordInput)) !== existingPlayer.senhaHash){ showToast('Senha incorreta.', 'error'); return; }
                 } else {
-                    // Cadastro antigo sem senha: o dono cria a senha agora
                     if(document.getElementById('register-fields')?.classList.contains('hidden')){
                         document.getElementById('register-fields')?.classList.remove('hidden');
                         showToast('Seu cadastro ainda não tem senha. Preencha e-mail, senha e confirmação.', 'info');
@@ -4170,6 +4187,12 @@
             document.getElementById('admin-blocked-list')?.addEventListener('click', async (e) => {
                 const unb = e.target.closest('[data-admin-unblock]');
                 if(unb?.dataset.adminUnblock){ await unblockPhone(unb.dataset.adminUnblock); await removePendingApproval(unb.dataset.adminUnblock); renderAdminModal(); showToast('Telefone desbloqueado. Ele pode se cadastrar de novo.', 'success'); }
+            });
+            document.getElementById('btn-clear-blocked')?.addEventListener('click', async () => {
+                if(!getBlockedPhones().length){ showToast('Nenhum telefone bloqueado.', 'info'); return; }
+                const ok = await clearAllBlockedPhones();
+                renderAdminModal();
+                showToast(ok ? 'Números bloqueados limpos. Eles já podem se cadastrar de novo.' : 'Não consegui limpar na nuvem agora. Tente de novo com internet.', ok ? 'success' : 'error');
             });
             document.getElementById('admin-rooms-list')?.addEventListener('click', (e) => {
                 const cls = e.target.closest('.admin-close-room-btn');
