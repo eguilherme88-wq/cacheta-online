@@ -716,7 +716,7 @@
                                 </div>
                             </div>
                             <p class="text-[11px] text-theme-dim">
-                                Salas sem partida em andamento fecham automaticamente após <strong>40 minutos</strong> de inatividade.
+                                Salas sem partida em andamento fecham automaticamente após <strong>12 horas</strong> de inatividade.
                             </p>
                         </div>
 
@@ -1326,7 +1326,7 @@
                 <p><strong class="text-theme-main">2. Coringa da Vira (Cor Oposta):</strong> A carta virada define o valor do coringa; qualquer carta com o <strong>mesmo valor e cor oposta</strong> (vermelho ↔ preto), independentemente do naipe específico, atua como coringa.</p>
                 <p><strong class="text-theme-main">3. Desistência Inicial (-1 pt) vs Derrota (-2 pts):</strong> Antes da primeira jogada da rodada, você pode desistir perdendo <strong>1 ponto (-1 pt)</strong>. Se disputar a rodada e perder quando outro jogador bater, perde <strong>2 pontos (-2 pts)</strong>.</p>
                 <p><strong class="text-theme-main">4. Organização em 3 × 3 Cartas:</strong> Sua mão é dividida em <strong>Jogo 1</strong>, <strong>Jogo 2</strong> e <strong>Jogo 3</strong> (3 cartas cada), além do espaço de <strong>Sobra / 10ª Carta</strong> para descarte ou ajuste.</p>
-                <p><strong class="text-theme-main">5. Salas e Apostas:</strong> Salas sem partida em andamento fecham automaticamente após <strong>40 minutos</strong>. Salas podem ser livres ou com aposta por jogador via PIX.</p>
+                <p><strong class="text-theme-main">5. Salas e Apostas:</strong> Salas sem partida em andamento fecham automaticamente após <strong>12 horas</strong>. Salas podem ser livres ou com aposta por jogador via PIX.</p>
             </div>
         </div>
     </div>
@@ -1440,6 +1440,18 @@
                 if(!db) return;
                 try{ const s = await getDocs(collection(db,'aprovacoes_pendentes')); for(const d of s.docs){ await deleteDoc(doc(collection(db,'aprovacoes_pendentes'), d.id)); } }catch(e){}
             },
+            async salvarSala(room){
+                if(!db || !room?.id) return false;
+                try{ const clean = JSON.parse(JSON.stringify({ ...room, updatedAt: Date.now() })); await setDoc(doc(collection(db,'salas'), room.id), clean, { merge:true }); return true; }catch(e){ console.warn('Nao salvou sala:', e); return false; }
+            },
+            async lerSalas(){
+                if(!db) return [];
+                try{ const s = await getDocs(collection(db,'salas')); return s.docs.map(d => ({ id: d.id, ...d.data() })); }catch(e){ return []; }
+            },
+            async excluirSala(id){
+                if(!db || !id) return;
+                try{ await deleteDoc(doc(collection(db,'salas'), id)); }catch(e){}
+            },
             async excluirAprovacaoPendente(phone){
                 if(!db) return;
                 try{
@@ -1473,7 +1485,7 @@
 
         const DEFAULT_ADMIN_PHONE = '(11) 99999-0000';
         const DEFAULT_ADMIN_PASS = 'cacheta123';
-        const INACTIVITY_LIMIT_MS = 40 * 60 * 1000; // 40 minutes
+        const INACTIVITY_LIMIT_MS = 12 * 60 * 60 * 1000; // 12 horas: sala sem jogo fecha após 12h sem ninguém entrar
 
         const SUITS = ['♠', '♥', '♦', '♣'];
         const RANKS = [
@@ -1965,6 +1977,32 @@
             localStorage.setItem(KEYS.ROOMS, JSON.stringify(rooms));
         }
 
+        // Salas também ficam na nuvem: uma sala criada num aparelho pode ser encontrada em outro.
+        // Ganha a versão mais recente (updatedAt). Salas expiradas na nuvem são apagadas.
+        async function syncRoomsFromCloud(){
+            try{
+                const cloud = await Promise.race([ window.CachetaFirebase?.lerSalas?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 5000)) ]) || [];
+                if(!cloud.length) return false;
+                const local = loadRooms();
+                const now = Date.now();
+                let changed = false;
+                const byId = new Map(local.map(r => [r.id, r]));
+                for(const c of cloud){
+                    if(!c || !c.id || !c.code) continue;
+                    const lastAct = c.lastActivityAt || c.createdAt || 0;
+                    if(c.status !== 'playing' && (now - lastAct) >= INACTIVITY_LIMIT_MS){
+                        try{ await window.CachetaFirebase?.excluirSala?.(c.id); }catch(e){}
+                        continue;
+                    }
+                    const l = byId.get(c.id);
+                    if(!l){ byId.set(c.id, c); changed = true; }
+                    else if((c.updatedAt || 0) > (l.updatedAt || 0)){ byId.set(c.id, c); changed = true; }
+                }
+                if(changed) saveRooms([...byId.values()]);
+                return changed;
+            }catch(e){ return false; }
+        }
+
         function cleanupExpiredRooms() {
             const now = Date.now();
             const rooms = loadRooms();
@@ -1975,7 +2013,9 @@
                 return (now - lastActivity) < INACTIVITY_LIMIT_MS;
             });
             if (filtered.length !== rooms.length) {
+                const removed = rooms.filter(r => r && !filtered.some(f => f.id === r.id));
                 saveRooms(filtered);
+                for(const r of removed){ try{ window.CachetaFirebase?.excluirSala?.(r.id); }catch(e){} }
                 if (state.activeRoomId && !filtered.some(r => r.id === state.activeRoomId)) {
                     state.activeRoomId = null;
                 }
@@ -2546,6 +2586,7 @@
             const elapsed = Date.now() - (room.lastActivityAt || room.createdAt || Date.now());
             const remMs = Math.max(0, INACTIVITY_LIMIT_MS - elapsed);
             const mins = Math.ceil(remMs / 60000);
+            if(mins >= 60){ const h = Math.floor(mins / 60); const m = mins % 60; return m ? `Fecha sem jogo em ${h} h ${m} min` : `Fecha sem jogo em ${h} h`; }
             return `Fecha sem jogo em ${mins} min`;
         }
 
@@ -2573,6 +2614,7 @@
                 status: 'waiting',
                 createdAt: Date.now(),
                 lastActivityAt: Date.now(),
+                updatedAt: Date.now(),
                 players: [
                     {
                         id: state.currentUser.id,
@@ -2588,6 +2630,7 @@
 
             rooms.unshift(newRoom);
             saveRooms(rooms);
+            try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarSala(newRoom); }catch(e){}
             state.activeRoomId = newRoom.id;
             document.getElementById('preview-room-code').textContent = generateRoomCode();
             playTone(680, 0.09);
@@ -2595,17 +2638,19 @@
             showToast(`Sala ${code} criada! Convide jogadores ou adicione bots.`, 'success');
         }
 
-        function handleJoinRoomByInput() {
+        async function handleJoinRoomByInput() {
             const codeInput = document.getElementById('join-room-code');
             const code = String(codeInput.value || '').trim().toUpperCase();
             if (!code) {
                 showToast('Digite o código da sala (ex: CACH-1234).', 'error');
                 return;
             }
+            // A sala pode ter sido criada em outro aparelho: busca na nuvem antes de procurar.
+            await syncRoomsFromCloud();
             const rooms = cleanupExpiredRooms();
             const room = rooms.find(r => r.code.toUpperCase() === code);
             if (!room) {
-                showToast('Sala não encontrada ou expirada após 40 minutos sem jogo.', 'error');
+                showToast(`Sala ${code} não encontrada. Ela pode ter expirado (salas fecham após 12 horas sem jogo) ou o código pode estar errado. Peça para criarem a sala de novo.`, 'error');
                 return;
             }
             requestEnterRoom(room.id);
@@ -2661,6 +2706,7 @@
             const rooms = cleanupExpiredRooms();
             const room = rooms.find(r => r.id === roomId);
             if (!room) return;
+            room.lastActivityAt = Date.now(); room.updatedAt = Date.now();
 
             const exists = room.players.some(p => p.id === state.currentUser.id);
             if (!exists) {
@@ -2676,6 +2722,7 @@
             }
             room.lastActivityAt = Date.now();
             saveRooms(rooms);
+            try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarSala(room); }catch(e){}
             state.activeRoomId = room.id;
             playTone(620, 0.08);
             renderLobby();
@@ -2902,6 +2949,13 @@
 
         function renderLobby() {
             if (!state.currentUser) return;
+            try{
+                const now = Date.now();
+                if(!window._lastRoomCloudSync || now - window._lastRoomCloudSync > 15000){
+                    window._lastRoomCloudSync = now;
+                    syncRoomsFromCloud().then(ch => { if(ch) renderLobby(); });
+                }
+            }catch(e){}
             const rooms = cleanupExpiredRooms();
             const me = state.currentUser;
 
@@ -4132,7 +4186,7 @@
             document.getElementById('btn-join-room')?.addEventListener('click', handleJoinRoomByInput);
             document.getElementById('create-bet-mode')?.addEventListener('change', toggleBetAmountField);
             document.getElementById('btn-create-room')?.addEventListener('click', handleCreateRoom);
-            document.getElementById('btn-refresh-rooms')?.addEventListener('click', renderLobby);
+            document.getElementById('btn-refresh-rooms')?.addEventListener('click', async () => { await syncRoomsFromCloud(); renderLobby(); showToast('Salas atualizadas.', 'info'); });
             document.getElementById('btn-copy-code')?.addEventListener('click', copyActiveRoomCode);
             document.getElementById('btn-add-bot')?.addEventListener('click', addBotToActiveRoom);
             document.getElementById('btn-start-match')?.addEventListener('click', startMatchFromRoom);
