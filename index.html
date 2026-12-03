@@ -2591,7 +2591,8 @@
         }
 
         function handleCreateRoom() {
-            if (!state.currentUser) return;
+            try{
+            if (!state.currentUser) { showToast('Sua sessão expirou. Entre de novo com celular e senha.', 'error'); showView('auth'); return; }
             const rooms = cleanupExpiredRooms();
             const maxPlayers = parseInt(document.getElementById('create-max-players').value, 10) || 4;
             const startPoints = parseInt(document.getElementById('create-start-points').value, 10) || 10;
@@ -2636,7 +2637,19 @@
             playTone(680, 0.09);
             renderLobby();
             showToast(`Sala ${code} criada! Convide jogadores ou adicione bots.`, 'success');
+            }catch(err){ console.error('Criar sala falhou:', err); showToast('Não consegui criar a sala: ' + (err && err.message ? err.message : err), 'error'); }
         }
+
+        // Cliques delegados: funcionam mesmo se alguma ligação direta de botão falhar na inicialização.
+        // Por isso os botões Criar Sala / Entrar na Sala / Atualizar NÃO têm ligação direta lá embaixo.
+        document.addEventListener('click', function(e){
+            const t = e.target && e.target.closest ? e.target.closest('#btn-create-room, #btn-join-room, #btn-refresh-rooms') : null;
+            if(!t) return;
+            e.preventDefault();
+            if(t.id === 'btn-create-room') handleCreateRoom();
+            else if(t.id === 'btn-join-room') handleJoinRoomByInput();
+            else if(t.id === 'btn-refresh-rooms'){ (async () => { await syncRoomsFromCloud(); renderLobby(); showToast('Salas atualizadas.', 'info'); })(); }
+        });
 
         async function handleJoinRoomByInput() {
             const codeInput = document.getElementById('join-room-code');
@@ -4183,10 +4196,10 @@
             document.getElementById('join-room-code')?.addEventListener('input', (e) => {
                 e.target.value = e.target.value.toUpperCase();
             });
-            document.getElementById('btn-join-room')?.addEventListener('click', handleJoinRoomByInput);
+            // btn-join-room: tratado por clique delegado (logo abaixo de handleCreateRoom).
             document.getElementById('create-bet-mode')?.addEventListener('change', toggleBetAmountField);
-            document.getElementById('btn-create-room')?.addEventListener('click', handleCreateRoom);
-            document.getElementById('btn-refresh-rooms')?.addEventListener('click', async () => { await syncRoomsFromCloud(); renderLobby(); showToast('Salas atualizadas.', 'info'); });
+            // btn-create-room: tratado por clique delegado (logo abaixo de handleCreateRoom).
+            // btn-refresh-rooms: tratado por clique delegado (logo abaixo de handleCreateRoom).
             document.getElementById('btn-copy-code')?.addEventListener('click', copyActiveRoomCode);
             document.getElementById('btn-add-bot')?.addEventListener('click', addBotToActiveRoom);
             document.getElementById('btn-start-match')?.addEventListener('click', startMatchFromRoom);
