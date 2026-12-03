@@ -275,8 +275,7 @@
         .chat-retract-tab:hover {
             transform: translateY(-50%) translateX(-2px);
         }
-    
-                }
+        }
 </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -484,6 +483,7 @@
                                 Entrar
                             </button>
                         
+                            <button id="btn-unlock-screen" type="button" class="action-btn w-full rounded-xl bg-transparent border border-slate-600 py-2 text-[11px] font-bold text-theme-muted">Tela travada? Toque aqui para desbloquear</button>
                             <button id="btn-show-register" type="button" class="action-btn w-full rounded-xl bg-transparent border border-amber-500/60 py-3 text-sm font-black text-amber-300">Cadastre-se</button>
                             <!-- ENTRAR SÓ COM CELULAR / BIOMETRIA -->
                             <div class="space-y-2 pt-1">
@@ -1100,6 +1100,24 @@
                     </div>
                 </div>
 
+                <!-- Cadastros Aguardando Aprovação -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-extrabold text-theme-main">Cadastros Aguardando Aprovação</h4>
+                        <span id="admin-pending-count" class="text-xs font-bold text-amber-400">0</span>
+                    </div>
+                    <div id="admin-pending-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Telefones Bloqueados (excluídos/desativados) -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-extrabold text-theme-main">Telefones Bloqueados</h4>
+                        <span id="admin-blocked-count" class="text-xs font-bold text-rose-400">0</span>
+                    </div>
+                    <div id="admin-blocked-list" class="space-y-2"></div>
+                </div>
+
                 <!-- Active Rooms Management -->
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between">
@@ -1235,7 +1253,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1275,6 +1293,38 @@
             async lerSenhaAdmin(){
                 if(!db) return null;
                 try{ const s = await getDoc(doc(db,'config','admin')); return s.exists() ? (s.data().senhaAdmin || null) : null; }catch(e){ console.warn('Nao leu senha admin:', e); return null; }
+            },
+            async excluirParticipante(id){
+                if(!db || !id) return;
+                try{ await deleteDoc(doc(collection(db,'participantes'), id)); }catch(e){ console.warn('Nao excluiu na nuvem:', e); }
+            },
+            async excluirParticipantePorTelefone(digits){
+                if(!db) return;
+                try{
+                    const s = await getDocs(collection(db,'participantes'));
+                    const canon = canonicalPhone(digits);
+                    for(const d of s.docs){ if(canonicalPhone(d.data().telefone||'') === canon){ await deleteDoc(doc(collection(db,'participantes'), d.id)); } }
+                }catch(e){ console.warn('Nao excluiu por telefone:', e); }
+            },
+            async lerTelefonesBloqueados(){
+                if(!db) return [];
+                try{ const s = await getDoc(doc(db,'config','admin')); return (s.exists() && Array.isArray(s.data().telefonesBloqueados)) ? s.data().telefonesBloqueados : []; }catch(e){ return []; }
+            },
+            async salvarTelefonesBloqueados(list){
+                if(!db) return false;
+                try{ await setDoc(doc(db,'config','admin'), { telefonesBloqueados: list, atualizadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou bloqueados:', e); return false; }
+            },
+            async salvarAprovacaoPendente(req){
+                if(!db) return false;
+                try{ await setDoc(doc(collection(db,'aprovacoes_pendentes'), req.telefone), { nome: req.nome||'', apelido: req.apelido||'', telefone: req.telefone, pixKey: req.pixKey||'', dataNascimento: req.dataNascimento||'', criadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou aprovacao:', e); return false; }
+            },
+            async lerAprovacoesPendentes(){
+                if(!db) return [];
+                try{ const s = await getDocs(collection(db,'aprovacoes_pendentes')); return s.docs.map(d => ({ telefone: d.id, ...d.data() })); }catch(e){ return []; }
+            },
+            async excluirAprovacaoPendente(phone){
+                if(!db) return;
+                try{ await deleteDoc(doc(collection(db,'aprovacoes_pendentes'), phone)); }catch(e){}
             }
         };
     </script>
@@ -1290,6 +1340,8 @@
             ADMIN_PASS: STORAGE_PREFIX + 'admin_pass',
             ADMIN_LOGIN: STORAGE_PREFIX + 'admin_login',
             BIOMETRIC: STORAGE_PREFIX + 'biometric_',
+            BLOCKED: STORAGE_PREFIX + 'blocked_phones',
+            PENDING: STORAGE_PREFIX + 'pending_approvals',
             THEME: STORAGE_PREFIX + 'theme',
             SOUND: STORAGE_PREFIX + 'sound',
             INSTALLED: STORAGE_PREFIX + 'app_installed',
@@ -1347,6 +1399,78 @@
             return d;
         }
         function samePhone(a,b){ return canonicalPhone(a) === canonicalPhone(b) && canonicalPhone(a).length >= 10; }
+
+        // ===== TELEFONES BLOQUEADOS + APROVAÇÃO =====
+        // Excluir/desativar bloqueia em todos os aparelhos. O número excluído PODE pedir para voltar:
+        // ele preenche o cadastro, o pedido vai para o Admin e ele só entra DEPOIS que o Admin aprovar.
+        function getBlockedPhones(){
+            try{ const list = JSON.parse(localStorage.getItem(KEYS.BLOCKED) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
+        }
+        function saveBlockedPhones(list){ localStorage.setItem(KEYS.BLOCKED, JSON.stringify([...new Set((list||[]).map(x=>canonicalPhone(x)).filter(Boolean))])); }
+        function isBlockedPhone(val){ const c = canonicalPhone(val); return !!c && getBlockedPhones().some(b => canonicalPhone(b) === c); }
+        async function syncBlockedPhones(){
+            try{
+                const cloud = await Promise.race([ window.CachetaFirebase?.lerTelefonesBloqueados?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
+                let merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonicalPhone(x)).filter(Boolean)])];
+                merged = merged.filter(b => canonicalPhone(b) !== '4799274056'); // (47) 99927-4056 liberado pelo admin
+                saveBlockedPhones(merged);
+                if(window.CachetaFirebase?.salvarTelefonesBloqueados) await window.CachetaFirebase.salvarTelefonesBloqueados(merged);
+                for(const b of merged){ try{ await window.CachetaFirebase?.excluirParticipantePorTelefone?.(b); }catch(e){} }
+                return merged;
+            }catch(e){ return getBlockedPhones(); }
+        }
+        async function blockPhone(val){
+            const c = canonicalPhone(val); if(!c || c === '4799274056') return;
+            const list = getBlockedPhones(); if(!list.some(b=>canonicalPhone(b)===c)) list.push(c);
+            saveBlockedPhones(list);
+            try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
+        }
+        async function unblockPhone(val){
+            const c = canonicalPhone(val); if(!c) return;
+            const list = getBlockedPhones().filter(b=>canonicalPhone(b)!==c);
+            saveBlockedPhones(list);
+            try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
+        }
+        function getPendingApprovals(){
+            try{ const list = JSON.parse(localStorage.getItem(KEYS.PENDING) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
+        }
+        function savePendingApprovals(list){ localStorage.setItem(KEYS.PENDING, JSON.stringify((list||[]).filter(x => x && canonicalPhone(x.telefone)))); }
+        function hasPendingApproval(val){ const c = canonicalPhone(val); return getPendingApprovals().some(x => canonicalPhone(x.telefone) === c); }
+        async function syncPendingApprovals(){
+            try{
+                const cloud = await Promise.race([ window.CachetaFirebase?.lerAprovacoesPendentes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
+                const local = getPendingApprovals();
+                const map = new Map();
+                [...local, ...cloud].forEach(x => { const c = canonicalPhone(x.telefone||''); if(c && !isBlockedPhone(c)) return; if(c) map.set(c, { nome: x.nome||map.get(c)?.nome||'', apelido: x.apelido||map.get(c)?.apelido||'', telefone: c, pixKey: x.pixKey||'', dataNascimento: x.dataNascimento||'' }); });
+                const merged = [...map.values()];
+                savePendingApprovals(merged);
+                return merged;
+            }catch(e){ return getPendingApprovals(); }
+        }
+        async function requestApproval(data){
+            const c = canonicalPhone(data.telefone); if(!c) return false;
+            const req = { nome: data.nome||'', apelido: data.apelido||'', telefone: c, pixKey: data.pixKey||'', dataNascimento: data.dataNascimento||'' };
+            const list = getPendingApprovals().filter(x => canonicalPhone(x.telefone) !== c);
+            list.push(req); savePendingApprovals(list);
+            try{ await window.CachetaFirebase?.salvarAprovacaoPendente?.(req); }catch(e){}
+            return true;
+        }
+        async function removePendingApproval(val){
+            const c = canonicalPhone(val);
+            savePendingApprovals(getPendingApprovals().filter(x => canonicalPhone(x.telefone) !== c));
+            try{ await window.CachetaFirebase?.excluirAprovacaoPendente?.(c); }catch(e){}
+        }
+        async function approvePending(val){
+            const c = canonicalPhone(val);
+            await unblockPhone(c);
+            await removePendingApproval(c);
+            showToast('Cadastro aprovado. A pessoa já pode se cadastrar.', 'success');
+        }
+        async function rejectPending(val){
+            const c = canonicalPhone(val);
+            await removePendingApproval(c);
+            showToast('Pedido de cadastro recusado. O número continua bloqueado.', 'info');
+        }
 
         function formatPhoneBR(val) {
             const digits = normalizeDigits(val).slice(0, 11);
@@ -1591,37 +1715,46 @@
            PLAYERS, FAVORITES, ADMIN & ROOMS PERSISTENCE
            ===================================================================== */
         function loadPlayers() {
-
             try {
                 const raw = localStorage.getItem(KEYS.PLAYERS);
                 const list = raw ? JSON.parse(raw) : [];
-                return Array.isArray(list) ? list : [];
-            } catch (e) {
-                return [];
-            }
+                if(!Array.isArray(list)) return [];
+                // Sem duplicado: (47) 9927-4056 e (47) 99927-4056 são o mesmo número
+                const seen = new Map();
+                for(const x of list){
+                    const c = canonicalPhone(x.phone||'');
+                    if(!c){ seen.set('id:'+(x.id||''), x); continue; }
+                    const prev = seen.get(c);
+                    if(!prev) seen.set(c, x);
+                    else { const keep = (prev.active===false && x.active!==false) ? x : prev; keep.name = keep.name || x.name; keep.nickname = keep.nickname || x.nickname; keep.pixKey = keep.pixKey || x.pixKey; seen.set(c, keep); }
+                }
+                const dedup = [...seen.values()];
+                if(dedup.length !== list.length) localStorage.setItem(KEYS.PLAYERS, JSON.stringify(dedup));
+                return dedup;
+            } catch (e) { return []; }
         }
 
 
         // Cadastro feito em outro aparelho (ex.: iPhone) vive na nuvem, mas o painel só lia este aparelho.
-        // Esta função traz os cadastros da nuvem para a lista local, sem duplicar e sem ressuscitar bloqueado.
         async function syncPlayersFromCloud(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerParticipantes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 5000)) ]) || [];
                 if(!cloud.length) return false;
                 const local = loadPlayers();
                 let changed = false;
+                const seenCloud = new Set(local.map(x => canonicalPhone(x.phone||'')));
                 for(const c of cloud){
-                    const phone = c.telefone || c.phone || '';
-                    const canon = canonicalPhone(phone);
+                    const canon = canonicalPhone(c.telefone || c.phone || '');
                     if(!canon || isBlockedPhone(canon)) continue;
-                    const idx = local.findIndex(x => samePhone(x.phone, canon));
-                    if(idx === -1){
-                        local.push({ id: c.id || ('usr_' + canon), phone: phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false });
-                        changed = true;
-                    } else if(local[idx].active !== false && c.active === false){
-                        // Desativado na nuvem (por outro aparelho) vale aqui também
-                        local[idx].active = false; changed = true;
+                    if(seenCloud.has(canon)){
+                        // Documento duplicado na nuvem (mesmo número, outro id): apaga a cópia
+                        const localOne = local.find(x => canonicalPhone(x.phone||'') === canon);
+                        if(localOne && String(localOne.id) !== String(c.id)){ try{ await window.CachetaFirebase?.excluirParticipante?.(c.id); }catch(e){} }
+                        continue;
                     }
+                    seenCloud.add(canon);
+                    local.push({ id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false });
+                    changed = true;
                 }
                 if(changed) savePlayers(local);
                 return changed;
@@ -1710,6 +1843,11 @@
                 return;
             }
 
+            if(isBlockedPhone(digits)){
+                if(hasPendingApproval(digits)){ msgEl.textContent = 'Pedido de cadastro aguardando aprovação do Administrador.'; }
+                else { msgEl.textContent = 'Este número foi excluído pelo Administrador. Preencha o cadastro abaixo para pedir aprovação.'; }
+                badgeEl.classList.remove('hidden'); badgeEl.textContent = 'Aguardando aprovação'; return;
+            }
             let found = loadPlayers().find(p => samePhone(p.phone, digits));
             if(!found){
                 // Não achou neste aparelho? Procura na nuvem (cadastro feito no celular aparece no PC)
@@ -1782,8 +1920,7 @@
             const okPass = String(pass||'') === getAdminPassword() || String(pass||'') === 'cacheta123';
             return okLogin && okPass;
         }
-        async function loginAdminBiometric(){
-            showToast('Biometria removida da plataforma. Entre com login e senha do Admin.', 'info'); return;
+        async function loginAdminBiometric(){ showToast('Biometria removida da plataforma. Entre com login e senha do Admin.', 'info'); return;
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             const savedId = localStorage.getItem('cacheta_vip_v6_admin_biometric');
@@ -1796,8 +1933,7 @@
                 showToast('Bem-vindo, Administrador!', 'success'); showView('admin');
             }catch(e){ showToast('Biometria do admin não confirmada.', 'error'); }
         }
-        async function registerAdminBiometric(){
-            showToast('Biometria removida da plataforma. Entre com login e senha do Admin.', 'info'); return;
+        async function registerAdminBiometric(){ showToast('Biometria removida da plataforma. Entre com login e senha do Admin.', 'info'); return;
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria do Admin é só no celular ou tablet.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             try{
@@ -1824,12 +1960,12 @@
             showView('admin');
         }
 
-        // Biometria removida da plataforma
+        // Mostra "Biometria cadastrada" e não deixa o aviso sumir
         function updateBiometricStatus(){ return; }
 
-        // Biometria removida: mapa antigo não vale mais
+        // Mapa biometria -> celular: para entrar SEM digitar o celular
         function getBioMap(){ return {}; }
-        function saveBioMap(m){ try{ localStorage.removeItem('cacheta_vip_v6_biometric_map'); }catch(e){} }
+        function saveBioMap(m){ localStorage.setItem('cacheta_vip_v6_biometric_map', JSON.stringify(m)); }
         function b64ToBytes(id){ const s = id.replace(/-/g,'+').replace(/_/g,'/'); const pad = s.length % 4; const full = s + ('='.repeat(pad ? 4-pad : 0)); return Uint8Array.from(atob(full), c=>c.charCodeAt(0)); }
         function bytesToB64(bytes){ let bin=''; bytes.forEach(b=>bin+=String.fromCharCode(b)); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
         // Migra cadastros antigos (biometric_<celular> = credId) para o mapa
@@ -1841,8 +1977,7 @@
         }
         // ===== BIOMETRIA (WebAuthn) =====
         function biometricKeyFor(phoneDigits){ return KEYS.BIOMETRIC + phoneDigits; }
-        async function registerBiometric(){
-            showToast('Biometria removida da plataforma. Entre com o celular.', 'info'); return;
+        async function registerBiometric(){ showToast('Biometria removida da plataforma. Entre com o celular.', 'info'); return;
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
             let digits = normalizeDigits(document.getElementById('auth-phone')?.value || '');
             if(digits.length < 10 && state.currentUser && state.currentUser.phone) digits = normalizeDigits(state.currentUser.phone);
@@ -1864,8 +1999,7 @@
                 showToast('Biometria cadastrada neste aparelho!', 'success');
             }catch(e){ showToast('Não cadastrou a biometria: ' + (e && e.name ? e.name + ' - ' : '') + (e && e.message ? e.message : 'tente de novo e confirme a digital na hora.'), 'error'); }
         }
-        async function loginBiometric(){
-            showToast('Biometria removida da plataforma. Entre com o celular.', 'info'); return;
+        async function loginBiometric(){ showToast('Biometria removida da plataforma. Entre com o celular.', 'info'); return;
             if(!window.matchMedia('(pointer:coarse)').matches){ showToast('Biometria é só no celular ou tablet. No PC use celular e senha.', 'info'); return; }
             if(!window.PublicKeyCredential){ showToast('Este aparelho não suporta biometria.', 'error'); return; }
             const map = migrateBioMap();
@@ -1893,6 +2027,8 @@
 
         async function handleAuthSubmit(event) {
             event.preventDefault();
+            await syncBlockedPhones();
+            await syncPendingApprovals();
             const rawPhone = document.getElementById('auth-phone').value;
             const digits = normalizeDigits(rawPhone);
             const name = document.getElementById('auth-name').value.trim();
@@ -1902,6 +2038,14 @@
 
             if (digits.length < 10) {
                 showToast('Informe um número de celular válido com DDD.', 'error');
+                return;
+            }
+            // Número excluído pelo Admin: não entra direto. Preenche o cadastro e pede aprovação.
+            if(isBlockedPhone(digits)){
+                if(hasPendingApproval(digits)){ showToast('Seu pedido de cadastro já está aguardando aprovação do Administrador.', 'info'); return; }
+                if(!name){ showToast('Este número foi excluído pelo Administrador. Preencha seu nome para enviar o pedido de aprovação.', 'error'); return; }
+                await requestApproval({ nome: name, apelido: nicknameInput, telefone: digits, pixKey, dataNascimento });
+                showToast('Pedido de cadastro enviado para aprovação do Administrador. Aguarde a liberação.', 'success');
                 return;
             }
             // Se já existe cadastro com esse celular, entra SÓ com o celular (nome/data não são obrigatórios)
@@ -1955,7 +2099,7 @@
                 if (isAdminAccount) player.isAdmin = true;
             } else {
                 player = {
-                    id: 'usr_' + digits,
+                    id: 'usr_' + canonicalPhone(digits),
                     phone: formattedPhone,
                     name,
                     nickname,
@@ -2014,7 +2158,7 @@
            ADMINISTRATOR PANEL ACTIONS
            ===================================================================== */
         function openAdminPanel() {
-            if (!isAdminRecord(state.currentUser)) {
+            if (!(state.currentUser && state.currentUser.isAdmin)) {
                 showToast('Acesso restrito ao Administrador.', 'error');
                 return;
             }
@@ -2049,35 +2193,35 @@
             showToast('Senha do Administrador alterada com sucesso!', 'success');
         }
 
-        function togglePlayerActive(playerId) {
+        async function togglePlayerActive(playerId) {
             const players = loadPlayers();
             const player = players.find(p => p.id === playerId);
             if (!player) return;
-            if (normalizeDigits(player.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
-                showToast('A conta principal do Administrador não pode ser desativada.', 'error');
-                return;
-            }
             player.active = player.active === false ? true : false;
             savePlayers(players);
+            try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(player); }catch(e){}
+            if(player.active === false){ await blockPhone(player.phone); }
+            else { await unblockPhone(player.phone); await removePendingApproval(player.phone); }
+            if(player.active === false && state.currentUser && samePhone(state.currentUser.phone, player.phone)){ state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); }
             renderAdminModal();
             renderLobby();
             showToast(`${player.nickname} foi ${player.active ? 'ativado' : 'desativado'}.`, 'info');
         }
 
-        function deletePlayerRecord(playerId) {
+        async function deletePlayerRecord(playerId) {
             const players = loadPlayers();
             const target = players.find(p => p.id === playerId);
             if (!target) return;
-            if (normalizeDigits(target.phone) === normalizeDigits(DEFAULT_ADMIN_PHONE)) {
-                showToast('A conta principal do Administrador não pode ser excluída.', 'error');
-                return;
-            }
             const next = players.filter(p => p.id !== playerId);
             savePlayers(next);
+            await blockPhone(target.phone);
+            await removePendingApproval(target.phone);
+            try{ if(window.CachetaFirebase){ await window.CachetaFirebase.excluirParticipante(target.id); await window.CachetaFirebase.excluirParticipantePorTelefone(target.phone); } }catch(e){}
+            if(state.currentUser && samePhone(state.currentUser.phone, target.phone)){ state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); }
             state.selectedInviteIds.delete(playerId);
             renderAdminModal();
             renderLobby();
-            showToast(`Jogador ${target.nickname} excluído da plataforma.`, 'success');
+            showToast(`Jogador ${target.nickname} excluído. Para voltar, ele precisa pedir aprovação e você aprovar.`, 'success');
         }
 
         function adminCloseRoom(roomId) {
@@ -2096,7 +2240,7 @@
                 const now = Date.now();
                 if(!window._lastAdminCloudSync || now - window._lastAdminCloudSync > 15000){
                     window._lastAdminCloudSync = now;
-                    syncPlayersFromCloud().then(ch => { if(ch && !document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
+                    Promise.all([syncPlayersFromCloud(), syncPendingApprovals(), syncBlockedPhones()]).then(([ch]) => { if(ch && !document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
                 }
             }catch(e){}
             const players = loadPlayers();
@@ -2104,6 +2248,20 @@
 
             document.getElementById('admin-players-count').textContent = `${players.length} cadastrado(s)`;
             document.getElementById('admin-rooms-count').textContent = `${rooms.length} sala(s)`;
+            const pendingListEl = document.getElementById('admin-pending-list');
+            const pendingCountEl = document.getElementById('admin-pending-count');
+            const pending = getPendingApprovals();
+            if(pendingCountEl) pendingCountEl.textContent = `${pending.length} aguardando`;
+            if(pendingListEl){
+                pendingListEl.innerHTML = pending.length ? pending.map(x => `<div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-bold text-theme-main">${escapeHtml(x.nome || 'Sem nome')} <span class="text-xs font-mono text-theme-dim">${escapeHtml(formatPhoneBR(x.telefone))}</span></div><div class="text-xs text-theme-dim">Apelido: ${escapeHtml(x.apelido || '-')}</div></div><div class="flex gap-2"><button type="button" data-admin-approve="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Aprovar</button><button type="button" data-admin-reject="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold action-btn">Recusar</button></div></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum pedido aguardando.</div>`;
+            }
+            const blockedListEl = document.getElementById('admin-blocked-list');
+            const blockedCountEl = document.getElementById('admin-blocked-count');
+            const blocked = getBlockedPhones();
+            if(blockedCountEl) blockedCountEl.textContent = `${blocked.length} bloqueado(s)`;
+            if(blockedListEl){
+                blockedListEl.innerHTML = blocked.length ? blocked.map(b => `<div class="vip-subtle rounded-xl p-3 flex items-center justify-between gap-2"><span class="text-xs font-mono text-theme-main">${escapeHtml(formatPhoneBR(b))}</span><button type="button" data-admin-unblock="${escapeHtml(b)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Desbloquear</button></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum telefone bloqueado.</div>`;
+            }
 
             const playersListEl = document.getElementById('admin-players-list');
             if (!players.length) {
@@ -3589,6 +3747,7 @@
            VIEW SWITCHING & CENTRALIZED EVENT BINDING
            ===================================================================== */
         function showView(viewName) {
+            document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden'));
             ['auth', 'lobby', 'game'].forEach(v => {
                 document.getElementById(`view-${v}`)?.classList.toggle('hidden', v !== viewName);
             });
@@ -3685,6 +3844,9 @@
             document.getElementById('btn-header-fullscreen')?.addEventListener('click', toggleFullscreen);
             document.getElementById('btn-header-logout')?.addEventListener('click', logoutPlayer);
             document.getElementById('btn-toast-close')?.addEventListener('click', hideToast);
+            document.querySelectorAll('[id^="modal-"]').forEach(m => { m.addEventListener('click', (e) => { if(e.target === m){ closeModal(m.id); if(m.id === 'modal-admin' && state.currentUser && state.currentUser.isAdmin){ state.currentUser=null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); } } }); });
+            document.getElementById('btn-unlock-screen')?.addEventListener('click', () => { document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden')); state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); showToast('Tela desbloqueada. Entre de novo.', 'success'); });
+            document.getElementById('btn-hide-install')?.addEventListener('click', markAppAsInstalled);
 
             // Auth view
             document.getElementById('auth-phone')?.addEventListener('input', (e) => handlePhoneLookup(e.target));
@@ -3747,6 +3909,16 @@
                 }
             });
 
+            document.getElementById('admin-pending-list')?.addEventListener('click', async (e) => {
+                const ap = e.target.closest('[data-admin-approve]');
+                const rj = e.target.closest('[data-admin-reject]');
+                if(ap?.dataset.adminApprove){ await approvePending(ap.dataset.adminApprove); renderAdminModal(); }
+                else if(rj?.dataset.adminReject){ await rejectPending(rj.dataset.adminReject); renderAdminModal(); }
+            });
+            document.getElementById('admin-blocked-list')?.addEventListener('click', async (e) => {
+                const unb = e.target.closest('[data-admin-unblock]');
+                if(unb?.dataset.adminUnblock){ await unblockPhone(unb.dataset.adminUnblock); await removePendingApproval(unb.dataset.adminUnblock); renderAdminModal(); showToast('Telefone desbloqueado. Ele pode se cadastrar de novo.', 'success'); }
+            });
             document.getElementById('admin-rooms-list')?.addEventListener('click', (e) => {
                 const cls = e.target.closest('.admin-close-room-btn');
                 if (cls?.dataset.adminCloseRoom) {
@@ -3849,14 +4021,10 @@
             syncInstallButtonsVisibility();
             ensureDefaultAdminExists();
             cleanupExpiredRooms();
-            // Biometria removida: apaga as chaves antigas salvas neste aparelho
-            try{
-                const toDel = [];
-                for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && (k.indexOf('biometric') !== -1 || k.indexOf('bio') !== -1)) toDel.push(k); }
-                toDel.forEach(k => localStorage.removeItem(k));
-            }catch(e){}
             syncPlayersFromCloud();
             syncBlockedPhones();
+            syncPendingApprovals();
+            try{ const toDel = []; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && k.indexOf('biometric') !== -1) toDel.push(k); } toDel.forEach(k => localStorage.removeItem(k)); }catch(e){}
             checkQueryRoomInvite();
 
             const previewCodeEl = document.getElementById('preview-room-code');
@@ -3870,7 +4038,8 @@
                 showView('admin');
             } else if (savedUserId) {
                 const found = loadPlayers().find(p => p.id === savedUserId && p.active !== false);
-                if (found) {
+                if (found && isBlockedPhone(found.phone)) { localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); showToast('Este telefone foi excluído/desativado pelo Administrador.', 'error'); }
+                else if (found) {
                     state.currentUser = found;
                     showView('lobby');
                     renderLobby();
@@ -3883,6 +4052,7 @@
 
             inactivityInterval = setInterval(() => {
                 cleanupExpiredRooms();
+                if(state.currentUser && !state.currentUser.isAdmin && isBlockedPhone(state.currentUser.phone)){ state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); showToast('Este telefone foi excluído/desativado pelo Administrador.', 'error'); return; }
                 if (state.currentUser && !state.currentUser.isAdmin && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
                     renderLobby();
                 }
