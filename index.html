@@ -1974,7 +1974,22 @@
         }
 
         function saveRooms(rooms) {
-            localStorage.setItem(KEYS.ROOMS, JSON.stringify(rooms));
+            let list = Array.isArray(rooms) ? [...rooms] : [];
+            // Salas que não estão em partida não precisam guardar o estado do jogo (baralho, jogadas...).
+            const slim = (r) => {
+                if(!r || r.status === 'playing') return r;
+                const c = { ...r };
+                delete c.game; delete c.match; delete c.history; delete c.log; delete c.rounds; delete c.moves; delete c.deck;
+                return c;
+            };
+            list = list.map(slim).sort((a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0)).slice(0, 30);
+            // Tenta salvar: se o armazenamento estiver cheio, vai reduzindo (30 -> 15 -> 5 -> só a sala ativa)
+            // em vez de estourar o erro "exceeded the quota" e travar a criação de sala.
+            const attempts = [list, list.slice(0, 15), list.slice(0, 5), list.filter(r => r.id === state.activeRoomId).slice(0, 1)];
+            for(const attempt of attempts){
+                try{ localStorage.setItem(KEYS.ROOMS, JSON.stringify(attempt)); return; }catch(e){ /* tenta menor */ }
+            }
+            try{ localStorage.removeItem(KEYS.ROOMS); }catch(e){}
         }
 
         // Salas também ficam na nuvem: uma sala criada num aparelho pode ser encontrada em outro.
@@ -1990,7 +2005,10 @@
                 for(const c of cloud){
                     if(!c || !c.id || !c.code) continue;
                     const lastAct = c.lastActivityAt || c.createdAt || 0;
-                    if(c.status !== 'playing' && (now - lastAct) >= INACTIVITY_LIMIT_MS){
+                    const isStalePlaying = c.status === 'playing' && (now - lastAct) >= 24 * 60 * 60 * 1000;
+                    const isFinishedOld = c.status === 'finished' && (now - lastAct) >= 30 * 60 * 1000;
+                    const isExpired = (c.status !== 'playing' && (now - lastAct) >= INACTIVITY_LIMIT_MS) || isStalePlaying || isFinishedOld;
+                    if(isExpired){
                         try{ await window.CachetaFirebase?.excluirSala?.(c.id); }catch(e){}
                         continue;
                     }
@@ -2008,7 +2026,9 @@
             const rooms = loadRooms();
             const filtered = rooms.filter(room => {
                 if (!room) return false;
-                if (room.status === 'playing') return true;
+                const lastAct0 = room.lastActivityAt || room.createdAt || now;
+                if (room.status === 'playing') return (now - lastAct0) < 24 * 60 * 60 * 1000; // partida abandonada há 24h sai
+                if (room.status === 'finished') return (now - lastAct0) < 30 * 60 * 1000; // partida terminada sai após 30 min
                 const lastActivity = room.lastActivityAt || room.createdAt || now;
                 return (now - lastActivity) < INACTIVITY_LIMIT_MS;
             });
