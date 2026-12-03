@@ -1963,7 +1963,12 @@
         function ensureDefaultAdminExists() {
             // Admin é login separado. Nenhum jogador é apagado daqui.
         }
+        // Cópia das salas em memória: se o armazenamento do aparelho estiver cheio/bloqueado,
+        // a sala continua funcionando durante o uso (e fica salva na nuvem pelo Firebase).
+        let _roomsMem = null;
+        let _roomsPersisted = true;
         function loadRooms() {
+            if (Array.isArray(_roomsMem)) return _roomsMem.slice();
             try {
                 const raw = localStorage.getItem(KEYS.ROOMS);
                 const list = raw ? JSON.parse(raw) : [];
@@ -1971,6 +1976,18 @@
             } catch (e) {
                 return [];
             }
+        }
+
+        // Libera espaço apagando dados antigos de versões anteriores do app.
+        function freeUpStorageSpace() {
+            try {
+                const toRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith('cacheta_vip_') && !k.startsWith(STORAGE_PREFIX)) toRemove.push(k);
+                }
+                toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+            } catch (e) {}
         }
 
         function saveRooms(rooms) {
@@ -1983,15 +2000,22 @@
                 return c;
             };
             list = list.map(slim).sort((a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0)).slice(0, 30);
-            // Tenta salvar: se o armazenamento estiver cheio, vai reduzindo (30 -> 15 -> 5 -> sala ativa -> sala mais nova)
-            // em vez de estourar o erro "exceeded the quota" e travar a criação de sala.
+            // A memória é sempre atualizada: a sala nunca se perde, mesmo se o aparelho não deixar gravar.
+            _roomsMem = list.slice();
             const newest = list[0] ? [list[0]] : [];
             const attempts = [list, list.slice(0, 15), list.slice(0, 5), list.filter(r => r.id === state.activeRoomId).slice(0, 1), newest];
-            for(const attempt of attempts){
-                try{ localStorage.setItem(KEYS.ROOMS, JSON.stringify(attempt)); return; }catch(e){ /* tenta menor */ }
-            }
-            // Último recurso: limpa a chave e tenta de novo só com a sala mais nova. A sala nova NUNCA é descartada.
-            try{ localStorage.removeItem(KEYS.ROOMS); localStorage.setItem(KEYS.ROOMS, JSON.stringify(newest)); }catch(e){}
+            const tryAll = () => {
+                for(const attempt of attempts){
+                    try{ localStorage.setItem(KEYS.ROOMS, JSON.stringify(attempt)); return true; }catch(e){ /* tenta menor */ }
+                }
+                return false;
+            };
+            if(tryAll()){ _roomsPersisted = true; return; }
+            try{ localStorage.removeItem(KEYS.ROOMS); }catch(e){}
+            freeUpStorageSpace();
+            if(tryAll()){ _roomsPersisted = true; return; }
+            _roomsPersisted = false;
+            console.warn('localStorage indisponivel: salas ficam so em memoria nesta sessao.');
         }
 
         // Salas também ficam na nuvem: uma sala criada num aparelho pode ser encontrada em outro.
@@ -2654,22 +2678,14 @@
             rooms.unshift(newRoom);
             state.activeRoomId = newRoom.id;
             saveRooms(rooms);
-            // Confere se a sala ficou salva de verdade: se o armazenamento estava cheio e a sala sumiu,
-            // limpa as salas velhas e salva só a sala nova (pequena, sempre cabe).
-            try{
-                if(!loadRooms().some(r => r.id === newRoom.id)){
-                    try{ localStorage.removeItem(KEYS.ROOMS); }catch(e){}
-                    localStorage.setItem(KEYS.ROOMS, JSON.stringify([newRoom]));
-                }
-            }catch(e){ console.warn('Nao persistiu sala:', e); }
             try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarSala(newRoom); }catch(e){}
             document.getElementById('preview-room-code').textContent = generateRoomCode();
             playTone(680, 0.09);
             renderLobby();
             if(loadRooms().some(r => r.id === newRoom.id) && state.activeRoomId === newRoom.id){
-                showToast(`Sala ${code} criada! Convide jogadores ou adicione bots.`, 'success');
+                showToast(`Sala ${code} criada! Convide jogadores ou adicione bots.` + (_roomsPersisted ? '' : ' (Aviso: não feche o app, o aparelho está sem espaço para guardar.)'), 'success');
             } else {
-                showToast(`Sala ${code} criada, mas não ficou salva neste aparelho. Feche o app e abra de novo.`, 'error');
+                showToast(`Não consegui criar a sala ${code}. Tente de novo.`, 'error');
             }
             }catch(err){ console.error('Criar sala falhou:', err); showToast('Não consegui criar a sala: ' + (err && err.message ? err.message : err), 'error'); }
         }
