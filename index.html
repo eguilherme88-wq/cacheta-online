@@ -3202,56 +3202,61 @@
             g.turnPhase = 'draw';
             renderGame();
             scheduleBotTurnIfNeeded();
+            renderGame();
         }
 
+        function botTakeTurn(active, g){
+            g.firstPlayMade = true;
+            if (g.deck.length === 0) reshuffleDiscardIntoDeck(g);
+            const drawn = g.deck.pop();
+            if (drawn) insertCardIntoPlayerSlots(active, drawn);
+            const allCards = getPlayerAllCards(active);
+            if (allCards.length >= 9) {
+                const candidate = allCards.slice(0, 9);
+                const s0 = candidate.slice(0, 3);
+                const s1 = candidate.slice(3, 6);
+                const s2 = candidate.slice(6, 9);
+                if (isValidThreeCardMeld(s0, g) && isValidThreeCardMeld(s1, g) && isValidThreeCardMeld(s2, g)) {
+                    active.slots = [s0, s1, s2, allCards.slice(9)];
+                    finishRoundWithWinner(active);
+                    return 'bater';
+                }
+            }
+            const handNow = getPlayerAllCards(active);
+            handNow.sort((a, b) => {
+                const wa = isWildcard(a, g) ? 1 : 0;
+                const wb = isWildcard(b, g) ? 1 : 0;
+                if (wa !== wb) return wa - wb;
+                return b.rank - a.rank;
+            });
+            const toDiscard = handNow.shift();
+            if (toDiscard) g.discard.push(toDiscard);
+            active.slots = [[], [], [], []];
+            handNow.forEach(c => insertCardIntoPlayerSlots(active, c));
+            return 'descartou';
+        }
         function scheduleBotTurnIfNeeded() {
             const g = state.game;
-            if (!g) return;
-            const current = g.players[g.turnIndex];
-            if (!current || !current.isBot || current.surrendered || current.points <= 0) return;
-            // Robô rápido: 150ms normal. Se o jogador real desistiu, 60ms para acabar logo a rodada dos robôs.
-            const humanQuit = g.players.some(p => !p.isBot && p.surrendered);
-            const botDelay = humanQuit ? 60 : 150;
-            setTimeout(() => {
-                if (!state.game || state.game !== g) return;
-                const active = g.players[g.turnIndex];
-                if (!active || !active.isBot || active.surrendered) return;
-
-                g.firstPlayMade = true;
-                if (g.deck.length === 0) reshuffleDiscardIntoDeck(g);
-                const drawn = g.deck.pop();
-                if (drawn) insertCardIntoPlayerSlots(active, drawn);
-
-                const allCards = getPlayerAllCards(active);
-                if (allCards.length >= 9) {
-                    const candidate = allCards.slice(0, 9);
-                    const s0 = candidate.slice(0, 3);
-                    const s1 = candidate.slice(3, 6);
-                    const s2 = candidate.slice(6, 9);
-                    if (isValidThreeCardMeld(s0, g) && isValidThreeCardMeld(s1, g) && isValidThreeCardMeld(s2, g)) {
-                        active.slots = [s0, s1, s2, allCards.slice(9)];
-                        finishRoundWithWinner(active);
-                        return;
-                    }
-                }
-
-                const handNow = getPlayerAllCards(active);
-                handNow.sort((a, b) => {
-                    const wa = isWildcard(a, g) ? 1 : 0;
-                    const wb = isWildcard(b, g) ? 1 : 0;
-                    if (wa !== wb) return wa - wb;
-                    return b.rank - a.rank;
-                });
-                const toDiscard = handNow.shift();
-                if (toDiscard) g.discard.push(toDiscard);
-
-                active.slots = [[], [], [], []];
-                handNow.forEach(c => insertCardIntoPlayerSlots(active, c));
-
-                advanceTurnAndRender();
-            }, botDelay);
+            if (!g || g.roundEnded) return;
+            // Robôs SEM pausa: jogam todos em sequência na hora, até voltar a vez do jogador real
+            let guard = 0;
+            while (guard++ < 200) {
+                if (!state.game || state.game !== g || g.roundEnded) return;
+                const current = g.players[g.turnIndex];
+                if (!current || !current.isBot || current.surrendered || current.points <= 0) return;
+                const res = botTakeTurn(current, g);
+                if (res === 'bater') return;
+                // Passa a vez (mesma regra de advanceTurnAndRender, sem recursão)
+                const alive = g.players.filter(p => !p.surrendered && p.points > 0);
+                if (alive.length <= 1) { if (alive.length === 1) finishRoundWithWinner(alive[0]); return; }
+                let nextIdx = (g.turnIndex + 1) % g.players.length;
+                let gg = 0;
+                while ((g.players[nextIdx].surrendered || g.players[nextIdx].points <= 0) && gg < g.players.length + 2) { nextIdx = (nextIdx + 1) % g.players.length; gg++; }
+                g.turnIndex = nextIdx;
+                g.turnPhase = 'draw';
+            }
+            renderGame();
         }
-
         function showRoundEndModal(winner, losers) {
             const g = state.game;
             const maxPts = g.startPoints || 10;
