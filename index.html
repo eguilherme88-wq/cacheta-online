@@ -397,7 +397,7 @@
                             <div>
                                 <h2 class="text-xl sm:text-2xl font-black text-theme-main">Acesso do Jogador</h2>
                                 <p class="text-xs sm:text-sm text-theme-muted">
-                                    Digite seu celular ou entre com biometria
+                                    Entre com seu celular e sua senha
                                 </p>
                             </div>
                             
@@ -419,7 +419,50 @@
                                 <p id="auth-lookup-msg" class="text-xs text-amber-400 mt-1 min-h-[16px] font-medium"></p>
                             </div>
 
-                            <div id="register-fields" class="hidden space-y-3.5">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <label for="auth-password" class="text-[11px] font-extrabold uppercase tracking-wider text-theme-muted">SENHA *</label>
+                                    <button id="btn-forgot-password" type="button" class="text-[11px] font-bold text-amber-400 hover:underline action-btn">Esqueci minha senha</button>
+                                </div>
+                                <input id="auth-password" type="password" autocomplete="current-password"
+                                    placeholder="Sua senha"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+
+                            <div id="forgot-fields" class="hidden space-y-3 rounded-xl border border-amber-500/40 p-3">
+                                <p class="text-xs text-theme-muted">Para recuperar a senha, informe o <b>e-mail cadastrado</b> neste celular e crie uma senha nova.</p>
+                                <div>
+                                    <label for="forgot-email" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">E-MAIL CADASTRADO *</label>
+                                    <input id="forgot-email" type="email" placeholder="Seu e-mail de cadastro" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                                </div>
+                                <div>
+                                    <label for="forgot-new-password" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">NOVA SENHA *</label>
+                                    <input id="forgot-new-password" type="password" placeholder="Mínimo 6 caracteres" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                                </div>
+                                <div>
+                                    <label for="forgot-new-password-confirm" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">CONFIRMAR NOVA SENHA *</label>
+                                    <input id="forgot-new-password-confirm" type="password" placeholder="Repita a nova senha" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                                </div>
+                                <button id="btn-forgot-submit" type="button" class="action-btn w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-black py-2.5 text-sm font-extrabold">Definir nova senha</button>
+                            </div>
+
+            <div id="register-fields" class="hidden space-y-3.5">
+                            <div>
+                                <label for="auth-email" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    E-MAIL * <span class="text-theme-dim font-normal normal-case">(confirmação e recuperação de senha)</span>
+                                </label>
+                                <input id="auth-email" type="email" maxlength="80"
+                                    placeholder="Ex: voce@email.com"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="auth-password-confirm" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
+                                    CONFIRMAR SENHA *
+                                </label>
+                                <input id="auth-password-confirm" type="password" autocomplete="new-password"
+                                    placeholder="Repita a senha"
+                                    class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                            </div>
                             <div>
                                 <label for="auth-name" class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">
                                     NOME COMPLETO *
@@ -555,6 +598,10 @@
                                 <span id="lobby-pix-display">Sem chave PIX</span>
                                 <button id="btn-edit-pix" type="button" class="text-amber-400 hover:underline font-bold action-btn">
                                     Editar PIX
+                                </button>
+                                <span>•</span>
+                                <button id="btn-edit-profile" type="button" class="text-sky-400 hover:underline font-bold action-btn">
+                                    Meus dados
                                 </button>
                             </span>
                         </div>
@@ -1052,6 +1099,56 @@
     </main>
 
     <!-- MODAL: ADMINISTRATOR PANEL -->
+    <div id="modal-profile" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="vip-card rounded-3xl p-5 w-full max-w-md space-y-3 max-h-[92vh] overflow-y-auto">
+            <h3 class="text-lg font-black text-theme-main">Meus dados</h3>
+            <p class="text-xs text-theme-muted">Você pode editar tudo, exceto o telefone.</p>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">CELULAR (não pode mudar)</label>
+                <input id="profile-phone" type="text" disabled class="field-control w-full rounded-xl px-4 py-2.5 text-sm opacity-60">
+            </div>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">NOME COMPLETO *</label>
+                <input id="profile-name" type="text" maxlength="60" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">APELIDO</label>
+                <input id="profile-nickname" type="text" maxlength="25" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">E-MAIL *</label>
+                <input id="profile-email" type="email" maxlength="80" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">DATA DE NASCIMENTO *</label>
+                <input id="profile-birth" type="text" maxlength="10" inputmode="numeric" placeholder="26/02/1978" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">CHAVE PIX</label>
+                <input id="profile-pix" type="text" maxlength="80" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+            </div>
+            <div class="rounded-xl border border-slate-600/60 p-3 space-y-3">
+                <p class="text-xs font-bold text-theme-main">Trocar senha <span class="font-normal text-theme-dim">(deixe em branco para manter a atual)</span></p>
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">SENHA ATUAL *</label>
+                    <input id="profile-current-password" type="password" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">NOVA SENHA</label>
+                    <input id="profile-new-password" type="password" placeholder="Mínimo 6 caracteres" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">CONFIRMAR NOVA SENHA</label>
+                    <input id="profile-new-password-confirm" type="password" class="field-control w-full rounded-xl px-4 py-2.5 text-sm">
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-profile-cancel" type="button" class="action-btn flex-1 rounded-xl bg-transparent border border-slate-600 py-2.5 text-sm font-bold text-theme-muted">Cancelar</button>
+                <button id="btn-profile-save" type="button" class="action-btn flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 text-sm font-extrabold">Salvar</button>
+            </div>
+        </div>
+    </div>
+
     <div id="modal-admin" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
         <div class="vip-card rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
             <div class="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
@@ -1272,6 +1369,8 @@
                         nome: player.name || '',
                         apelido: player.nickname || '',
                         telefone: player.phone || '',
+                        email: player.email || '',
+                        senhaHash: player.senhaHash || '',
                         dataNascimento: player.dataNascimento || '',
                         pixKey: player.pixKey || '',
                         sala: 'aguardando',
@@ -1316,15 +1415,35 @@
             },
             async salvarAprovacaoPendente(req){
                 if(!db) return false;
-                try{ await setDoc(doc(collection(db,'aprovacoes_pendentes'), req.telefone), { nome: req.nome||'', apelido: req.apelido||'', telefone: req.telefone, pixKey: req.pixKey||'', dataNascimento: req.dataNascimento||'', criadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou aprovacao:', e); return false; }
+                try{ await setDoc(doc(collection(db,'aprovacoes_pendentes'), req.telefone), { nome: req.nome||'', apelido: req.apelido||'', telefone: req.telefone, email: req.email||'', pixKey: req.pixKey||'', dataNascimento: req.dataNascimento||'', criadoEm: serverTimestamp() }, { merge:true }); return true; }catch(e){ console.warn('Nao salvou aprovacao:', e); return false; }
             },
             async lerAprovacoesPendentes(){
                 if(!db) return [];
                 try{ const s = await getDocs(collection(db,'aprovacoes_pendentes')); return s.docs.map(d => ({ telefone: d.id, ...d.data() })); }catch(e){ return []; }
             },
+            async lerResetRegistros(){
+                if(!db) return null;
+                try{ const s = await getDoc(doc(db,'config','reset')); return s.exists() ? s.data().resetRegistrosEm || null : null; }catch(e){ return null; }
+            },
+            async salvarResetRegistros(){
+                if(!db) return;
+                try{ await setDoc(doc(db,'config','reset'), { resetRegistrosEm: serverTimestamp() }, { merge:true }); }catch(e){}
+            },
+            async limparTodosParticipantes(){
+                if(!db) return;
+                try{ const s = await getDocs(collection(db,'participantes')); for(const d of s.docs){ await deleteDoc(doc(collection(db,'participantes'), d.id)); } }catch(e){}
+            },
+            async limparTodasAprovacoes(){
+                if(!db) return;
+                try{ const s = await getDocs(collection(db,'aprovacoes_pendentes')); for(const d of s.docs){ await deleteDoc(doc(collection(db,'aprovacoes_pendentes'), d.id)); } }catch(e){}
+            },
             async excluirAprovacaoPendente(phone){
                 if(!db) return;
-                try{ await deleteDoc(doc(collection(db,'aprovacoes_pendentes'), phone)); }catch(e){}
+                try{
+                    const canon = canonical11(phone);
+                    const s = await getDocs(collection(db,'aprovacoes_pendentes'));
+                    for(const d of s.docs){ if(canonical11(d.id) === canon || canonical11(d.data().telefone||'') === canon){ await deleteDoc(doc(collection(db,'aprovacoes_pendentes'), d.id)); } }
+                }catch(e){}
             }
         };
     </script>
@@ -1342,6 +1461,7 @@
             BIOMETRIC: STORAGE_PREFIX + 'biometric_',
             BLOCKED: STORAGE_PREFIX + 'blocked_phones',
             PENDING: STORAGE_PREFIX + 'pending_approvals',
+            WIPE_DONE: STORAGE_PREFIX + 'wipe_v1_done',
             THEME: STORAGE_PREFIX + 'theme',
             SOUND: STORAGE_PREFIX + 'sound',
             INSTALLED: STORAGE_PREFIX + 'app_installed',
@@ -1394,8 +1514,6 @@
         }
         // Celular canônico: tira o 9 extra do DDD+9, assim (47) 9927-4056 == (47) 99927-4056
         // Telefone válido = 11 números contando o DDD: DDD (2) + 9 + 8 dígitos. Ex.: (47) 99980-6664.
-        // canonicalPhone NÃO corta mais o 9 (era isso que transformava (47) 99980-6664 em (47) 9980-6664).
-        // canonical11 converte número antigo de 10 dígitos para 11, inserindo o 9 — para migrar bloqueados/pedidos antigos.
         function canonicalPhone(val){
             let d = normalizeDigits(val);
             if(d.length >= 12 && d.startsWith('55')) d = d.slice(2);
@@ -1409,9 +1527,44 @@
         function isValidPhone11(val){ const d = canonicalPhone(val); return d.length === 11 && d[2] === '9'; }
         function samePhone(a,b){ const x = canonical11(a), y = canonical11(b); return x === y && x.length === 11; }
 
+        // ===== SENHA (hash SHA-256, nunca salva a senha em texto) =====
+        async function hashSenha(s){
+            try{
+                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cacheta-vip::' + s));
+                return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+            }catch(e){
+                let h = 0; const str = 'cacheta-vip::' + s;
+                for(let i = 0; i < str.length; i++){ h = (h * 31 + str.charCodeAt(i)) >>> 0; }
+                return 'f' + h.toString(16);
+            }
+        }
+        function isValidEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim().toLowerCase()); }
+        // ===== LIMPEZA GERAL: todos os cadastros antigos são apagados (1ª abertura desta versão) =====
+        // Cada aparelho limpa os cadastros locais uma vez. A nuvem é limpa só pelo primeiro aparelho
+        // (marcador em config/reset) para não apagar cadastros novos feitos depois da limpeza.
+        async function executarLimpezaCadastros(){
+            try{
+                if(!localStorage.getItem(KEYS.WIPE_DONE)){
+                    localStorage.removeItem(KEYS.PLAYERS);
+                    localStorage.removeItem(KEYS.BLOCKED);
+                    localStorage.removeItem(KEYS.PENDING);
+                    localStorage.removeItem(KEYS.CURRENT_USER);
+                    localStorage.setItem(KEYS.WIPE_DONE, '1');
+                    state.currentUser = null;
+                }
+                const marker = await Promise.race([
+                    window.CachetaFirebase?.lerResetRegistros?.() || Promise.resolve(null),
+                    new Promise(res => setTimeout(() => res('timeout'), 4000))
+                ]);
+                if(marker && marker !== 'timeout') return;
+                if(marker === 'timeout') return;
+                await window.CachetaFirebase?.limparTodosParticipantes?.();
+                await window.CachetaFirebase?.limparTodasAprovacoes?.();
+                await window.CachetaFirebase?.salvarResetRegistros?.();
+            }catch(e){}
+        }
+
         // ===== TELEFONES BLOQUEADOS + APROVAÇÃO =====
-        // Excluir/desativar bloqueia em todos os aparelhos. O número excluído PODE pedir para voltar:
-        // ele preenche o cadastro, o pedido aparece no Painel do Admin e ele só entra DEPOIS que o Admin aprovar.
         function getBlockedPhones(){
             try{ const list = JSON.parse(localStorage.getItem(KEYS.BLOCKED) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
         }
@@ -1421,7 +1574,7 @@
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerTelefonesBloqueados?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
                 let merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonical11(x)).filter(x=>x.length===11)])];
-                merged = merged.filter(b => canonical11(b) !== '47999274056'); // (47) 99927-4056 liberado pelo admin
+                merged = merged.filter(b => canonical11(b) !== '47999274056');
                 saveBlockedPhones(merged);
                 if(window.CachetaFirebase?.salvarTelefonesBloqueados) await window.CachetaFirebase.salvarTelefonesBloqueados(merged);
                 for(const b of merged){ try{ await window.CachetaFirebase?.excluirParticipantePorTelefone?.(b); }catch(e){} }
@@ -1445,14 +1598,12 @@
         }
         function savePendingApprovals(list){ localStorage.setItem(KEYS.PENDING, JSON.stringify((list||[]).filter(x => x && canonical11(x.telefone).length===11).map(x => ({...x, telefone: canonical11(x.telefone)})))); }
         function hasPendingApproval(val){ const c = canonical11(val); return getPendingApprovals().some(x => canonical11(x.telefone) === c); }
-        // Pedido pendente NÃO depende da lista de bloqueados: ela pode ainda não ter sincronizado neste aparelho
-        // (era esse filtro que fazia o pedido do excluído sumir do painel do admin).
         async function syncPendingApprovals(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerAprovacoesPendentes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
                 const local = getPendingApprovals();
                 const map = new Map();
-                [...local, ...cloud].forEach(x => { const c = canonical11(x.telefone||''); if(c.length !== 11) return; map.set(c, { nome: x.nome||map.get(c)?.nome||'', apelido: x.apelido||map.get(c)?.apelido||'', telefone: c, pixKey: x.pixKey||'', dataNascimento: x.dataNascimento||'' }); });
+                [...local, ...cloud].forEach(x => { const c = canonical11(x.telefone||''); if(c.length !== 11) return; map.set(c, { nome: x.nome||map.get(c)?.nome||'', apelido: x.apelido||map.get(c)?.apelido||'', telefone: c, email: x.email||map.get(c)?.email||'', pixKey: x.pixKey||'', dataNascimento: x.dataNascimento||'' }); });
                 const merged = [...map.values()];
                 const changed = JSON.stringify(merged) !== JSON.stringify(local);
                 savePendingApprovals(merged);
@@ -1461,7 +1612,7 @@
         }
         async function requestApproval(data){
             const c = canonical11(data.telefone); if(c.length !== 11) return false;
-            const req = { nome: data.nome||'', apelido: data.apelido||'', telefone: c, pixKey: data.pixKey||'', dataNascimento: data.dataNascimento||'' };
+            const req = { nome: data.nome||'', apelido: data.apelido||'', telefone: c, email: data.email||'', pixKey: data.pixKey||'', dataNascimento: data.dataNascimento||'' };
             const list = getPendingApprovals().filter(x => canonical11(x.telefone) !== c);
             list.push(req); savePendingApprovals(list);
             try{ await window.CachetaFirebase?.salvarAprovacaoPendente?.(req); }catch(e){}
@@ -1482,6 +1633,13 @@
             const c = canonical11(val);
             await removePendingApproval(c);
             showToast('Pedido de cadastro recusado. O número continua bloqueado.', 'info');
+        }
+        function samePersonName(a, b){
+            const n1 = String(a||'').toLowerCase().trim(), n2 = String(b||'').toLowerCase().trim();
+            if(!n1 || !n2) return false;
+            if(n1 === n2) return true;
+            const f1 = n1.split(/\s+/), f2 = n2.split(/\s+/);
+            return f1[0] === f2[0] && f1[f1.length-1] === f2[f2.length-1];
         }
 
         function formatPhoneBR(val) {
@@ -1731,23 +1889,20 @@
                 const raw = localStorage.getItem(KEYS.PLAYERS);
                 const list = raw ? JSON.parse(raw) : [];
                 if(!Array.isArray(list)) return [];
-                // Sem duplicado: (47) 9927-4056 e (47) 99927-4056 são o mesmo número
-                const seen = new Map();
+                const seen = new Set();
+                const dedup = [];
                 for(const x of list){
                     const c = canonical11(x.phone||'');
-                    if(c.length !== 11){ seen.set('id:'+(x.id||''), x); continue; }
-                    const prev = seen.get(c);
-                    if(!prev) seen.set(c, x);
-                    else { const keep = (prev.active===false && x.active!==false) ? x : prev; keep.name = keep.name || x.name; keep.nickname = keep.nickname || x.nickname; keep.pixKey = keep.pixKey || x.pixKey; seen.set(c, keep); }
+                    if(c.length !== 11){ dedup.push(x); continue; }
+                    if(seen.has(c)) continue;
+                    seen.add(c); dedup.push(x);
                 }
-                const dedup = [...seen.values()];
                 if(dedup.length !== list.length) localStorage.setItem(KEYS.PLAYERS, JSON.stringify(dedup));
                 return dedup;
             } catch (e) { return []; }
         }
 
 
-        // Cadastro feito em outro aparelho (ex.: iPhone) vive na nuvem, mas o painel só lia este aparelho.
         async function syncPlayersFromCloud(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerParticipantes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 5000)) ]) || [];
@@ -1764,7 +1919,7 @@
                         continue;
                     }
                     seenCloud.add(canon);
-                    local.push({ id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false });
+                    local.push({ id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false });
                     changed = true;
                 }
                 if(changed) savePlayers(local);
@@ -2044,6 +2199,9 @@
             const digits = normalizeDigits(rawPhone);
             const name = document.getElementById('auth-name').value.trim();
             const nicknameInput = document.getElementById('auth-nickname').value.trim();
+            const emailInput = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
+            const passwordInput = document.getElementById('auth-password')?.value || '';
+            const passwordConfirmInput = document.getElementById('auth-password-confirm')?.value || '';
             const pixKey = document.getElementById('auth-pix').value.trim();
             const dataNascimento = (document.getElementById('auth-birth')?.value || '').trim();
 
@@ -2051,86 +2209,94 @@
                 showToast('Informe o celular com 11 números, contando o DDD. Ex.: (47) 99980-6664.', 'error');
                 return;
             }
-            // Número excluído pelo Admin: não entra direto. Preenche o cadastro e pede aprovação.
             if(isBlockedPhone(digits)){
                 if(hasPendingApproval(digits)){ showToast('Seu pedido de cadastro já está aguardando aprovação do Administrador.', 'info'); return; }
                 if(!name){ showToast('Este número foi excluído pelo Administrador. Preencha seu nome para enviar o pedido de aprovação.', 'error'); return; }
-                await requestApproval({ nome: name, apelido: nicknameInput, telefone: digits, pixKey, dataNascimento });
+                await requestApproval({ nome: name, apelido: nicknameInput, telefone: digits, email: emailInput, pixKey, dataNascimento });
                 showToast('Pedido de cadastro enviado para aprovação do Administrador. Aguarde a liberação.', 'success');
                 return;
             }
-            // Se já existe cadastro com esse celular, entra SÓ com o celular (nome/data não são obrigatórios)
             const playersPre = loadPlayers();
             let existingPlayer = playersPre.find(p => samePhone(p.phone, digits));
             if(!existingPlayer){
                 try{
                     const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
-                    const c = cloud.find(p => samePhone(p.telefone || p.phone, digits));
-                    if(c){ existingPlayer = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
+                    const c = cloud.find(x => samePhone(x.telefone || x.phone, digits));
+                    if(c){ existingPlayer = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
                         playersPre.push(existingPlayer); savePlayers(playersPre); }
                 }catch(e){}
             }
-            const isNewPlayer = !existingPlayer;
-            if (isNewPlayer && document.getElementById('register-fields')?.classList.contains('hidden')) {
+            if(existingPlayer){
+                if(existingPlayer.active === false){ showToast('Acesso bloqueado: seu cadastro está desativado pelo Administrador.', 'error'); return; }
+                if(name && !samePersonName(name, existingPlayer.name)){
+                    showToast(`Este celular já está cadastrado no nome de ${existingPlayer.name}. Entre com o seu próprio celular.`, 'error');
+                    return;
+                }
+                if(existingPlayer.senhaHash){
+                    if(!passwordInput){ showToast('Informe sua senha para entrar.', 'error'); return; }
+                    if((await hashSenha(passwordInput)) !== existingPlayer.senhaHash){ showToast('Senha incorreta.', 'error'); return; }
+                } else {
+                    // Cadastro antigo sem senha: o dono cria a senha agora
+                    if(document.getElementById('register-fields')?.classList.contains('hidden')){
+                        document.getElementById('register-fields')?.classList.remove('hidden');
+                        showToast('Seu cadastro ainda não tem senha. Preencha e-mail, senha e confirmação.', 'info');
+                        return;
+                    }
+                    if(!emailInput || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)){ showToast('Informe um e-mail válido para criar sua senha.', 'error'); return; }
+                    if(passwordInput.length < 6){ showToast('Crie uma senha com pelo menos 6 caracteres.', 'error'); return; }
+                    if(passwordInput !== passwordConfirmInput){ showToast('A confirmação da senha não confere.', 'error'); return; }
+                    existingPlayer.email = emailInput;
+                    existingPlayer.senhaHash = await hashSenha(passwordInput);
+                    const _pl = loadPlayers().map(x => samePhone(x.phone, digits) ? existingPlayer : x);
+                    savePlayers(_pl);
+                    try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(existingPlayer); }catch(e){}
+                    showToast('Senha criada. Agora é só entrar com celular e senha.', 'success');
+                }
+                state.currentUser = existingPlayer;
+                localStorage.setItem(KEYS.CURRENT_USER, existingPlayer.id);
+                playTone(740, 0.1);
+                showToast(`Bem-vindo à Mesa VIP, ${existingPlayer.nickname}!`, 'success');
+                showView('lobby');
+                renderLobby();
+                return;
+            }
+            if (document.getElementById('register-fields')?.classList.contains('hidden')) {
                 document.getElementById('register-fields')?.classList.remove('hidden');
                 const b = document.getElementById('btn-show-register'); if(b) b.textContent = 'Voltar para Entrar';
-                showToast('Celular não cadastrado. Toque em Cadastre-se e complete nome, apelido, nascimento e PIX.', 'info');
+                showToast('Celular não cadastrado. Toque em Cadastre-se e complete os dados.', 'info');
                 document.getElementById('auth-name')?.focus();
                 return;
             }
-            if (isNewPlayer) {
-                if (!name) { showToast('Informe o nome completo.', 'error'); return; }
-                if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento)) {
-                    showToast('Informe a data de nascimento como DD/MM/AAAA. Ex: 26/02/1978', 'error');
-                    return;
-                }
-            }
-
-            const formattedPhone = formatPhoneBR(digits);
-            const players = loadPlayers();
-            let player = players.find(p => normalizeDigits(p.phone) === digits);
-
-            if (player && player.active === false) {
-                showToast('Acesso bloqueado: seu cadastro está desativado pelo Administrador.', 'error');
+            if (!name) { showToast('Informe o nome completo.', 'error'); return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)) { showToast('Informe um e-mail válido. Ele serve para confirmar o cadastro e recuperar a senha.', 'error'); return; }
+            if (passwordInput.length < 6) { showToast('Crie uma senha com pelo menos 6 caracteres.', 'error'); return; }
+            if (passwordInput !== passwordConfirmInput) { showToast('A confirmação da senha não confere.', 'error'); return; }
+            if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento)) {
+                showToast('Informe a data de nascimento como DD/MM/AAAA. Ex: 26/02/1978', 'error');
                 return;
             }
-
-            // Admin NÃO usa mais o cadastro de jogador / celular. Login do admin é só embaixo, separado.
-            const isAdminAccount = false;
-
-            const nickname = resolveNickname(name, nicknameInput);
-
-            if (player) {
-                // Login só com celular: mantém os dados já cadastrados se os campos vierem vazios
-                if (name) player.name = name;
-                if (nicknameInput) player.nickname = nickname;
-                if (dataNascimento) player.dataNascimento = dataNascimento;
-                if (pixKey) player.pixKey = pixKey;
-                player.phone = formattedPhone;
-                if (isAdminAccount) player.isAdmin = true;
-            } else {
-                player = {
-                    id: 'usr_' + canonical11(digits),
-                    phone: formattedPhone,
-                    name,
-                    nickname,
-                    pixKey,
-                    dataNascimento,
-                    isAdmin: Boolean(isAdminAccount),
-                    active: true,
-                    favorites: [],
-                    wins: 0,
-                    gamesPlayed: 0,
-                    createdAt: Date.now()
-                };
-                players.push(player);
-            }
-
+            const player = {
+                id: 'usr_' + canonical11(digits),
+                phone: formatPhoneBR(digits),
+                name,
+                nickname: resolveNickname(name, nicknameInput),
+                email: emailInput,
+                senhaHash: await hashSenha(passwordInput),
+                pixKey,
+                dataNascimento,
+                isAdmin: false,
+                active: true,
+                favorites: [],
+                wins: 0,
+                gamesPlayed: 0,
+                createdAt: Date.now()
+            };
+            const players = loadPlayers();
+            players.push(player);
             savePlayers(players);
             if (window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(player);
             state.currentUser = player;
             localStorage.setItem(KEYS.CURRENT_USER, player.id);
-
             playTone(740, 0.1);
             showToast(`Bem-vindo à Mesa VIP, ${player.nickname}!`, 'success');
             showView('lobby');
@@ -2264,7 +2430,7 @@
             const pending = getPendingApprovals();
             if(pendingCountEl) pendingCountEl.textContent = `${pending.length} aguardando`;
             if(pendingListEl){
-                pendingListEl.innerHTML = pending.length ? pending.map(x => `<div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-bold text-theme-main">${escapeHtml(x.nome || 'Sem nome')} <span class="text-xs font-mono text-theme-dim">${escapeHtml(formatPhoneBR(x.telefone))}</span></div><div class="text-xs text-theme-dim">Apelido: ${escapeHtml(x.apelido || '-')} • Solicitando entrada novamente</div></div><div class="flex gap-2"><button type="button" data-admin-approve="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Aprovar</button><button type="button" data-admin-reject="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold action-btn">Recusar</button></div></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum pedido aguardando.</div>`;
+                pendingListEl.innerHTML = pending.length ? pending.map(x => `<div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-bold text-theme-main">${escapeHtml(x.nome || 'Sem nome')} <span class="text-xs font-mono text-theme-dim">${escapeHtml(formatPhoneBR(x.telefone))}</span></div><div class="text-xs text-theme-dim">Apelido: ${escapeHtml(x.apelido || '-')} • E-mail: ${escapeHtml(x.email || '-')} • Solicitando entrada novamente</div></div><div class="flex gap-2"><button type="button" data-admin-approve="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Aprovar</button><button type="button" data-admin-reject="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold action-btn">Recusar</button></div></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum pedido aguardando.</div>`;
             }
             const blockedListEl = document.getElementById('admin-blocked-list');
             const blockedCountEl = document.getElementById('admin-blocked-count');
@@ -2292,7 +2458,7 @@
                                     </span>
                                 </div>
                                 <div class="text-xs text-theme-dim font-mono mt-0.5">
-                                    ${escapeHtml(p.phone)} ${p.pixKey ? '• PIX: ' + escapeHtml(p.pixKey) : ''}
+                                    ${escapeHtml(p.phone)} ${p.email ? '• ' + escapeHtml(p.email) : ''} ${p.pixKey ? '• PIX: ' + escapeHtml(p.pixKey) : ''}
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -3858,6 +4024,81 @@
             document.querySelectorAll('[id^="modal-"]').forEach(m => { m.addEventListener('click', (e) => { if(e.target === m){ closeModal(m.id); if(m.id === 'modal-admin' && state.currentUser && state.currentUser.isAdmin){ state.currentUser=null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); } } }); });
             document.getElementById('btn-unlock-screen')?.addEventListener('click', () => { document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden')); state.currentUser = null; localStorage.removeItem(KEYS.CURRENT_USER); showView('auth'); showToast('Tela desbloqueada. Entre de novo.', 'success'); });
             document.getElementById('btn-hide-install')?.addEventListener('click', markAppAsInstalled);
+            document.getElementById('btn-forgot-password')?.addEventListener('click', () => {
+                document.getElementById('forgot-fields')?.classList.toggle('hidden');
+            });
+            document.getElementById('btn-forgot-submit')?.addEventListener('click', async () => {
+                const digits = normalizeDigits(document.getElementById('auth-phone').value);
+                const email = (document.getElementById('forgot-email')?.value || '').trim().toLowerCase();
+                const np = document.getElementById('forgot-new-password')?.value || '';
+                const npc = document.getElementById('forgot-new-password-confirm')?.value || '';
+                if(!isValidPhone11(digits)){ showToast('Informe o celular com 11 números, contando o DDD.', 'error'); return; }
+                if(!isValidEmail(email)){ showToast('Informe o e-mail cadastrado.', 'error'); return; }
+                if(np.length < 6){ showToast('A nova senha precisa ter pelo menos 6 caracteres.', 'error'); return; }
+                if(np !== npc){ showToast('A confirmação da nova senha não confere.', 'error'); return; }
+                let found = loadPlayers().find(p => samePhone(p.phone, digits));
+                if(!found){
+                    try{
+                        const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
+                        const c = cloud.find(x => samePhone(x.telefone || x.phone, digits));
+                        if(c){ found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin }; }
+                    }catch(e){}
+                }
+                if(!found){ showToast('Nenhum cadastro com este celular.', 'error'); return; }
+                if(String(found.email || '').trim().toLowerCase() !== email){ showToast('E-mail não confere com o cadastro deste celular.', 'error'); return; }
+                found.senhaHash = await hashSenha(np);
+                const list = loadPlayers();
+                if(list.some(x => samePhone(x.phone, digits))){ savePlayers(list.map(x => samePhone(x.phone, digits) ? found : x)); }
+                else { list.push(found); savePlayers(list); }
+                try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(found); }catch(e){}
+                document.getElementById('forgot-fields')?.classList.add('hidden');
+                showToast('Senha alterada. Entre com o celular e a nova senha.', 'success');
+            });
+            document.getElementById('btn-edit-profile')?.addEventListener('click', () => {
+                const u = state.currentUser;
+                if(!u){ showToast('Entre com seu celular e senha primeiro.', 'error'); return; }
+                document.getElementById('profile-phone').value = formatPhoneBR(u.phone);
+                document.getElementById('profile-name').value = u.name || '';
+                document.getElementById('profile-nickname').value = u.nickname || '';
+                document.getElementById('profile-email').value = u.email || '';
+                document.getElementById('profile-birth').value = u.dataNascimento || '';
+                document.getElementById('profile-pix').value = u.pixKey || '';
+                document.getElementById('profile-current-password').value = '';
+                document.getElementById('profile-new-password').value = '';
+                document.getElementById('profile-new-password-confirm').value = '';
+                document.getElementById('modal-profile')?.classList.remove('hidden');
+            });
+            document.getElementById('btn-profile-cancel')?.addEventListener('click', () => closeModal('modal-profile'));
+            document.getElementById('btn-profile-save')?.addEventListener('click', async () => {
+                const u = state.currentUser;
+                if(!u) return;
+                const name = document.getElementById('profile-name').value.trim();
+                const nickname = document.getElementById('profile-nickname').value.trim();
+                const email = (document.getElementById('profile-email').value || '').trim().toLowerCase();
+                const birth = (document.getElementById('profile-birth').value || '').trim();
+                const pix = document.getElementById('profile-pix').value.trim();
+                const cur = document.getElementById('profile-current-password').value || '';
+                const np = document.getElementById('profile-new-password').value || '';
+                const npc = document.getElementById('profile-new-password-confirm').value || '';
+                if(!name){ showToast('Informe o nome completo.', 'error'); return; }
+                if(!isValidEmail(email)){ showToast('Informe um e-mail válido.', 'error'); return; }
+                if(!/^\d{2}\/\d{2}\/\d{4}$/.test(birth)){ showToast('Informe a data de nascimento como DD/MM/AAAA.', 'error'); return; }
+                let newHash = u.senhaHash;
+                if(np || npc){
+                    if(!cur){ showToast('Para trocar a senha, informe a senha atual.', 'error'); return; }
+                    if((await hashSenha(cur)) !== u.senhaHash){ showToast('Senha atual incorreta.', 'error'); return; }
+                    if(np.length < 6){ showToast('A nova senha precisa ter pelo menos 6 caracteres.', 'error'); return; }
+                    if(np !== npc){ showToast('A confirmação da nova senha não confere.', 'error'); return; }
+                    newHash = await hashSenha(np);
+                }
+                const updated = { ...u, name, nickname: resolveNickname(name, nickname), email, dataNascimento: birth, pixKey: pix, senhaHash: newHash };
+                savePlayers(loadPlayers().map(x => x.id === u.id || samePhone(x.phone, u.phone) ? updated : x));
+                try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(updated); }catch(e){}
+                state.currentUser = updated;
+                closeModal('modal-profile');
+                renderLobby();
+                showToast('Seus dados foram atualizados.', 'success');
+            });
 
             // Auth view
             document.getElementById('auth-phone')?.addEventListener('input', (e) => handlePhoneLookup(e.target));
@@ -4032,9 +4273,7 @@
             syncInstallButtonsVisibility();
             ensureDefaultAdminExists();
             cleanupExpiredRooms();
-            syncPlayersFromCloud();
-            syncBlockedPhones();
-            syncPendingApprovals();
+            executarLimpezaCadastros().then(() => { syncPlayersFromCloud(); syncBlockedPhones(); syncPendingApprovals(); });
             try{ const toDel = []; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && k.indexOf('biometric') !== -1) toDel.push(k); } toDel.forEach(k => localStorage.removeItem(k)); }catch(e){}
             checkQueryRoomInvite();
 
