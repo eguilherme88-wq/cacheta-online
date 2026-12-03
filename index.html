@@ -1302,8 +1302,8 @@
                 if(!db) return;
                 try{
                     const s = await getDocs(collection(db,'participantes'));
-                    const canon = canonicalPhone(digits);
-                    for(const d of s.docs){ if(canonicalPhone(d.data().telefone||'') === canon){ await deleteDoc(doc(collection(db,'participantes'), d.id)); } }
+                    const canon = canonical11(digits);
+                    for(const d of s.docs){ if(canonical11(d.data().telefone||'') === canon){ await deleteDoc(doc(collection(db,'participantes'), d.id)); } }
                 }catch(e){ console.warn('Nao excluiu por telefone:', e); }
             },
             async lerTelefonesBloqueados(){
@@ -1393,26 +1393,35 @@
             return String(val || '').replace(/\D+/g, '');
         }
         // Celular canônico: tira o 9 extra do DDD+9, assim (47) 9927-4056 == (47) 99927-4056
+        // Telefone válido = 11 números contando o DDD: DDD (2) + 9 + 8 dígitos. Ex.: (47) 99980-6664.
+        // canonicalPhone NÃO corta mais o 9 (era isso que transformava (47) 99980-6664 em (47) 9980-6664).
+        // canonical11 converte número antigo de 10 dígitos para 11, inserindo o 9 — para migrar bloqueados/pedidos antigos.
         function canonicalPhone(val){
             let d = normalizeDigits(val);
-            if(d.length === 11 && d[2] === '9') d = d.slice(0,2) + d.slice(3);
+            if(d.length >= 12 && d.startsWith('55')) d = d.slice(2);
             return d;
         }
-        function samePhone(a,b){ return canonicalPhone(a) === canonicalPhone(b) && canonicalPhone(a).length >= 10; }
+        function canonical11(val){
+            let d = canonicalPhone(val);
+            if(d.length === 10) d = d.slice(0,2) + '9' + d.slice(2);
+            return d;
+        }
+        function isValidPhone11(val){ const d = canonicalPhone(val); return d.length === 11 && d[2] === '9'; }
+        function samePhone(a,b){ const x = canonical11(a), y = canonical11(b); return x === y && x.length === 11; }
 
         // ===== TELEFONES BLOQUEADOS + APROVAÇÃO =====
         // Excluir/desativar bloqueia em todos os aparelhos. O número excluído PODE pedir para voltar:
-        // ele preenche o cadastro, o pedido vai para o Admin e ele só entra DEPOIS que o Admin aprovar.
+        // ele preenche o cadastro, o pedido aparece no Painel do Admin e ele só entra DEPOIS que o Admin aprovar.
         function getBlockedPhones(){
             try{ const list = JSON.parse(localStorage.getItem(KEYS.BLOCKED) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
         }
-        function saveBlockedPhones(list){ localStorage.setItem(KEYS.BLOCKED, JSON.stringify([...new Set((list||[]).map(x=>canonicalPhone(x)).filter(Boolean))])); }
-        function isBlockedPhone(val){ const c = canonicalPhone(val); return !!c && getBlockedPhones().some(b => canonicalPhone(b) === c); }
+        function saveBlockedPhones(list){ localStorage.setItem(KEYS.BLOCKED, JSON.stringify([...new Set((list||[]).map(x=>canonical11(x)).filter(x=>x.length===11))])); }
+        function isBlockedPhone(val){ const c = canonical11(val); return !!c && getBlockedPhones().some(b => canonical11(b) === c); }
         async function syncBlockedPhones(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerTelefonesBloqueados?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
-                let merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonicalPhone(x)).filter(Boolean)])];
-                merged = merged.filter(b => canonicalPhone(b) !== '4799274056'); // (47) 99927-4056 liberado pelo admin
+                let merged = [...new Set([...getBlockedPhones(), ...cloud.map(x=>canonical11(x)).filter(x=>x.length===11)])];
+                merged = merged.filter(b => canonical11(b) !== '47999274056'); // (47) 99927-4056 liberado pelo admin
                 saveBlockedPhones(merged);
                 if(window.CachetaFirebase?.salvarTelefonesBloqueados) await window.CachetaFirebase.salvarTelefonesBloqueados(merged);
                 for(const b of merged){ try{ await window.CachetaFirebase?.excluirParticipantePorTelefone?.(b); }catch(e){} }
@@ -1420,54 +1429,57 @@
             }catch(e){ return getBlockedPhones(); }
         }
         async function blockPhone(val){
-            const c = canonicalPhone(val); if(!c || c === '4799274056') return;
-            const list = getBlockedPhones(); if(!list.some(b=>canonicalPhone(b)===c)) list.push(c);
+            const c = canonical11(val); if(!c || c.length !== 11 || c === '47999274056') return;
+            const list = getBlockedPhones(); if(!list.some(b=>canonical11(b)===c)) list.push(c);
             saveBlockedPhones(list);
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
         }
         async function unblockPhone(val){
-            const c = canonicalPhone(val); if(!c) return;
-            const list = getBlockedPhones().filter(b=>canonicalPhone(b)!==c);
+            const c = canonical11(val); if(!c) return;
+            const list = getBlockedPhones().filter(b=>canonical11(b)!==c);
             saveBlockedPhones(list);
             try{ await window.CachetaFirebase?.salvarTelefonesBloqueados?.(list); }catch(e){}
         }
         function getPendingApprovals(){
             try{ const list = JSON.parse(localStorage.getItem(KEYS.PENDING) || '[]'); return Array.isArray(list) ? list : []; }catch(e){ return []; }
         }
-        function savePendingApprovals(list){ localStorage.setItem(KEYS.PENDING, JSON.stringify((list||[]).filter(x => x && canonicalPhone(x.telefone)))); }
-        function hasPendingApproval(val){ const c = canonicalPhone(val); return getPendingApprovals().some(x => canonicalPhone(x.telefone) === c); }
+        function savePendingApprovals(list){ localStorage.setItem(KEYS.PENDING, JSON.stringify((list||[]).filter(x => x && canonical11(x.telefone).length===11).map(x => ({...x, telefone: canonical11(x.telefone)})))); }
+        function hasPendingApproval(val){ const c = canonical11(val); return getPendingApprovals().some(x => canonical11(x.telefone) === c); }
+        // Pedido pendente NÃO depende da lista de bloqueados: ela pode ainda não ter sincronizado neste aparelho
+        // (era esse filtro que fazia o pedido do excluído sumir do painel do admin).
         async function syncPendingApprovals(){
             try{
                 const cloud = await Promise.race([ window.CachetaFirebase?.lerAprovacoesPendentes?.() || Promise.resolve([]), new Promise(res=>setTimeout(()=>res([]), 4000)) ]) || [];
                 const local = getPendingApprovals();
                 const map = new Map();
-                [...local, ...cloud].forEach(x => { const c = canonicalPhone(x.telefone||''); if(c && !isBlockedPhone(c)) return; if(c) map.set(c, { nome: x.nome||map.get(c)?.nome||'', apelido: x.apelido||map.get(c)?.apelido||'', telefone: c, pixKey: x.pixKey||'', dataNascimento: x.dataNascimento||'' }); });
+                [...local, ...cloud].forEach(x => { const c = canonical11(x.telefone||''); if(c.length !== 11) return; map.set(c, { nome: x.nome||map.get(c)?.nome||'', apelido: x.apelido||map.get(c)?.apelido||'', telefone: c, pixKey: x.pixKey||'', dataNascimento: x.dataNascimento||'' }); });
                 const merged = [...map.values()];
+                const changed = JSON.stringify(merged) !== JSON.stringify(local);
                 savePendingApprovals(merged);
-                return merged;
-            }catch(e){ return getPendingApprovals(); }
+                return changed;
+            }catch(e){ return false; }
         }
         async function requestApproval(data){
-            const c = canonicalPhone(data.telefone); if(!c) return false;
+            const c = canonical11(data.telefone); if(c.length !== 11) return false;
             const req = { nome: data.nome||'', apelido: data.apelido||'', telefone: c, pixKey: data.pixKey||'', dataNascimento: data.dataNascimento||'' };
-            const list = getPendingApprovals().filter(x => canonicalPhone(x.telefone) !== c);
+            const list = getPendingApprovals().filter(x => canonical11(x.telefone) !== c);
             list.push(req); savePendingApprovals(list);
             try{ await window.CachetaFirebase?.salvarAprovacaoPendente?.(req); }catch(e){}
             return true;
         }
         async function removePendingApproval(val){
-            const c = canonicalPhone(val);
-            savePendingApprovals(getPendingApprovals().filter(x => canonicalPhone(x.telefone) !== c));
+            const c = canonical11(val);
+            savePendingApprovals(getPendingApprovals().filter(x => canonical11(x.telefone) !== c));
             try{ await window.CachetaFirebase?.excluirAprovacaoPendente?.(c); }catch(e){}
         }
         async function approvePending(val){
-            const c = canonicalPhone(val);
+            const c = canonical11(val);
             await unblockPhone(c);
             await removePendingApproval(c);
             showToast('Cadastro aprovado. A pessoa já pode se cadastrar.', 'success');
         }
         async function rejectPending(val){
-            const c = canonicalPhone(val);
+            const c = canonical11(val);
             await removePendingApproval(c);
             showToast('Pedido de cadastro recusado. O número continua bloqueado.', 'info');
         }
@@ -1722,8 +1734,8 @@
                 // Sem duplicado: (47) 9927-4056 e (47) 99927-4056 são o mesmo número
                 const seen = new Map();
                 for(const x of list){
-                    const c = canonicalPhone(x.phone||'');
-                    if(!c){ seen.set('id:'+(x.id||''), x); continue; }
+                    const c = canonical11(x.phone||'');
+                    if(c.length !== 11){ seen.set('id:'+(x.id||''), x); continue; }
                     const prev = seen.get(c);
                     if(!prev) seen.set(c, x);
                     else { const keep = (prev.active===false && x.active!==false) ? x : prev; keep.name = keep.name || x.name; keep.nickname = keep.nickname || x.nickname; keep.pixKey = keep.pixKey || x.pixKey; seen.set(c, keep); }
@@ -1742,13 +1754,12 @@
                 if(!cloud.length) return false;
                 const local = loadPlayers();
                 let changed = false;
-                const seenCloud = new Set(local.map(x => canonicalPhone(x.phone||'')));
+                const seenCloud = new Set(local.map(x => canonical11(x.phone||'')));
                 for(const c of cloud){
-                    const canon = canonicalPhone(c.telefone || c.phone || '');
-                    if(!canon || isBlockedPhone(canon)) continue;
+                    const canon = canonical11(c.telefone || c.phone || '');
+                    if(canon.length !== 11 || isBlockedPhone(canon)) continue;
                     if(seenCloud.has(canon)){
-                        // Documento duplicado na nuvem (mesmo número, outro id): apaga a cópia
-                        const localOne = local.find(x => canonicalPhone(x.phone||'') === canon);
+                        const localOne = local.find(x => canonical11(x.phone||'') === canon);
                         if(localOne && String(localOne.id) !== String(c.id)){ try{ await window.CachetaFirebase?.excluirParticipante?.(c.id); }catch(e){} }
                         continue;
                     }
@@ -1837,7 +1848,7 @@
             // Admin não usa celular: nunca mostrar a caixa antiga de senha pelo telefone
             adminBox.classList.add('hidden');
 
-            if (digits.length < 10) {
+            if (digits.length < 11) {
                 msgEl.textContent = '';
                 badgeEl.classList.add('hidden');
                 return;
@@ -2036,8 +2047,8 @@
             const pixKey = document.getElementById('auth-pix').value.trim();
             const dataNascimento = (document.getElementById('auth-birth')?.value || '').trim();
 
-            if (digits.length < 10) {
-                showToast('Informe um número de celular válido com DDD.', 'error');
+            if (!isValidPhone11(digits)) {
+                showToast('Informe o celular com 11 números, contando o DDD. Ex.: (47) 99980-6664.', 'error');
                 return;
             }
             // Número excluído pelo Admin: não entra direto. Preenche o cadastro e pede aprovação.
@@ -2099,7 +2110,7 @@
                 if (isAdminAccount) player.isAdmin = true;
             } else {
                 player = {
-                    id: 'usr_' + canonicalPhone(digits),
+                    id: 'usr_' + canonical11(digits),
                     phone: formattedPhone,
                     name,
                     nickname,
@@ -2240,7 +2251,7 @@
                 const now = Date.now();
                 if(!window._lastAdminCloudSync || now - window._lastAdminCloudSync > 15000){
                     window._lastAdminCloudSync = now;
-                    Promise.all([syncPlayersFromCloud(), syncPendingApprovals(), syncBlockedPhones()]).then(([ch]) => { if(ch && !document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
+                    Promise.all([syncPlayersFromCloud(), syncPendingApprovals(), syncBlockedPhones()]).then(() => { if(!document.getElementById('modal-admin')?.classList.contains('hidden')) renderAdminModal(); });
                 }
             }catch(e){}
             const players = loadPlayers();
@@ -2253,7 +2264,7 @@
             const pending = getPendingApprovals();
             if(pendingCountEl) pendingCountEl.textContent = `${pending.length} aguardando`;
             if(pendingListEl){
-                pendingListEl.innerHTML = pending.length ? pending.map(x => `<div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-bold text-theme-main">${escapeHtml(x.nome || 'Sem nome')} <span class="text-xs font-mono text-theme-dim">${escapeHtml(formatPhoneBR(x.telefone))}</span></div><div class="text-xs text-theme-dim">Apelido: ${escapeHtml(x.apelido || '-')}</div></div><div class="flex gap-2"><button type="button" data-admin-approve="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Aprovar</button><button type="button" data-admin-reject="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold action-btn">Recusar</button></div></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum pedido aguardando.</div>`;
+                pendingListEl.innerHTML = pending.length ? pending.map(x => `<div class="vip-subtle rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-bold text-theme-main">${escapeHtml(x.nome || 'Sem nome')} <span class="text-xs font-mono text-theme-dim">${escapeHtml(formatPhoneBR(x.telefone))}</span></div><div class="text-xs text-theme-dim">Apelido: ${escapeHtml(x.apelido || '-')} • Solicitando entrada novamente</div></div><div class="flex gap-2"><button type="button" data-admin-approve="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold action-btn">Aprovar</button><button type="button" data-admin-reject="${escapeHtml(x.telefone)}" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold action-btn">Recusar</button></div></div>`).join('') : `<div class="text-xs text-theme-dim">Nenhum pedido aguardando.</div>`;
             }
             const blockedListEl = document.getElementById('admin-blocked-list');
             const blockedCountEl = document.getElementById('admin-blocked-count');
