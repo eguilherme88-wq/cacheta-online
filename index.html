@@ -1103,6 +1103,16 @@
         <div class="vip-card rounded-3xl p-5 w-full max-w-md space-y-3 max-h-[92vh] overflow-y-auto">
             <h3 class="text-lg font-black text-theme-main">Meus dados</h3>
             <p class="text-xs text-theme-muted">Você pode editar tudo, exceto o telefone.</p>
+            <div class="flex items-center gap-4">
+                <div id="profile-photo-preview" class="w-20 h-20 rounded-full overflow-hidden bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black text-2xl flex items-center justify-center shrink-0 border-2 border-amber-400/60"></div>
+                <div class="flex flex-col items-start gap-2">
+                    <label class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer action-btn">
+                        <i class="fa-solid fa-camera"></i> Escolher foto
+                        <input id="profile-photo-input" type="file" accept="image/*" class="hidden">
+                    </label>
+                    <button id="btn-profile-photo-remove" type="button" class="text-xs font-bold text-rose-400 hover:underline action-btn">Remover foto</button>
+                </div>
+            </div>
             <div>
                 <label class="block text-[11px] font-extrabold uppercase tracking-wider text-theme-muted mb-1">CELULAR (não pode mudar)</label>
                 <input id="profile-phone" type="text" disabled class="field-control w-full rounded-xl px-4 py-2.5 text-sm opacity-60">
@@ -1353,7 +1363,7 @@
         <!-- Firebase / Firestore - Cacheta Online -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, onSnapshot, runTransaction, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
         const firebaseConfig = {
           apiKey: "AIzaSyBBfxGIq0vpDg8k1_GKLquObg_gO3BYUng",
           authDomain: "cacheta-online-44d18.firebaseapp.com",
@@ -1380,6 +1390,7 @@
                         senhaHash: player.senhaHash || '',
                         dataNascimento: player.dataNascimento || '',
                         pixKey: player.pixKey || '',
+                        ...(player.foto !== undefined ? { foto: player.foto || '' } : {}),
                         sala: 'aguardando',
                         active: player.active !== false,
                         isAdmin: !!player.isAdmin,
@@ -1485,11 +1496,21 @@
                 if(!db || !roomId) return null;
                 try{ return onSnapshot(doc(collection(db,'salas'), 'g_' + roomId), (snap) => { if(snap.exists()){ const d = snap.data(); if(typeof d.v === 'number') _knownV[roomId] = Math.max(_knownV[roomId] || 0, d.v); cb(d); } }, (err) => console.warn('Escuta da partida falhou', err)); }catch(e){ return null; }
             },
+            // Chat da mesa: um documento por sala (salas/chat_<id>) com a lista de mensagens.
+            async enviarChat(roomId, msg){
+                if(!db || !roomId || !msg) return false;
+                try{ await setDoc(doc(collection(db,'salas'), 'chat_' + roomId), { roomId, msgs: arrayUnion(msg), updatedAt: Date.now() }, { merge:true }); return true; }catch(e){ console.warn('Nao enviou chat:', e); return false; }
+            },
+            ouvirChat(roomId, cb){
+                if(!db || !roomId) return null;
+                try{ return onSnapshot(doc(collection(db,'salas'), 'chat_' + roomId), (snap) => { cb(snap.exists() ? (snap.data().msgs || []) : []); }, (err) => console.warn('Escuta do chat falhou', err)); }catch(e){ return null; }
+            },
             async excluirSala(id){
                 if(!db || !id) return;
                 let ok = true;
                 try{ await deleteDoc(doc(collection(db,'salas'), id)); }catch(e){ ok = false; console.warn('Nao excluiu sala na nuvem:', e); }
                 try{ await deleteDoc(doc(collection(db,'salas'), 'g_' + id)); }catch(e){}
+                try{ await deleteDoc(doc(collection(db,'salas'), 'chat_' + id)); }catch(e){}
                 return ok;
             },
             async excluirAprovacaoPendente(phone){
@@ -1728,6 +1749,74 @@
             if (cleanNick) return cleanNick;
             const first = String(name || '').trim().split(/\s+/)[0];
             return first || 'Jogador';
+        }
+
+        /* ---------- FOTO DE PERFIL ---------- */
+        let _profileFotoDraft = undefined;
+        function renderProfilePhotoPreview() {
+            const el = document.getElementById('profile-photo-preview');
+            if (!el) return;
+            const u = state.currentUser || {};
+            if (_profileFotoDraft) el.innerHTML = `<img src="${_profileFotoDraft}" alt="" class="w-full h-full object-cover">`;
+            else el.textContent = getInitials(u.nickname || u.name);
+            document.getElementById('btn-profile-photo-remove')?.classList.toggle('hidden', !_profileFotoDraft);
+        }
+        const _fotoCache = {};
+        let _fotoMapAt = 0, _fotoCloudAt = 0;
+        function fotoValida(f) {
+            return typeof f === 'string' && f.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f);
+        }
+        function fotoDe(id) {
+            if (!id) return '';
+            const me = state.currentUser;
+            if (me && String(me.id) === String(id) && me.foto !== undefined) return fotoValida(me.foto) ? me.foto : '';
+            if (Date.now() - _fotoMapAt > 5000) {
+                _fotoMapAt = Date.now();
+                try { loadPlayers().forEach(x => { if (fotoValida(x.foto)) _fotoCache[x.id] = x.foto; }); } catch (e) {}
+            }
+            return fotoValida(_fotoCache[id]) ? _fotoCache[id] : '';
+        }
+        function avatarHtml(id, nick, cls = 'w-8 h-8 text-[11px]', isBot = false) {
+            const f = isBot ? '' : fotoDe(id);
+            if (f) return `<img src="${f}" alt="" class="${cls} rounded-full object-cover shrink-0 border-2 border-amber-400/60">`;
+            if (isBot) return `<span class="${cls} rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0"><i class="fa-solid fa-robot"></i></span>`;
+            return `<span class="${cls} rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black flex items-center justify-center shrink-0">${escapeHtml(getInitials(nick))}</span>`;
+        }
+        // Busca na nuvem as fotos dos outros jogadores (no máximo 1x a cada 2 minutos).
+        async function atualizarFotosDaNuvem(force = false) {
+            if (!window.CachetaFirebase?.lerParticipantes) return;
+            if (!force && Date.now() - _fotoCloudAt < 120000) return;
+            _fotoCloudAt = Date.now();
+            try {
+                const cloud = await window.CachetaFirebase.lerParticipantes() || [];
+                let changed = false;
+                cloud.forEach(c => {
+                    const f = fotoValida(c.foto) ? c.foto : '';
+                    if ((_fotoCache[c.id] || '') !== f) { if (f) _fotoCache[c.id] = f; else delete _fotoCache[c.id]; changed = true; }
+                });
+                if (changed) { if (state.game) renderGame(); else if (state.currentUser) renderLobby(); }
+            } catch (e) {}
+        }
+        // Reduz a imagem escolhida para 128x128 (recorte quadrado central) em JPEG leve.
+        function reduzirFoto(file) {
+            return new Promise((resolve, reject) => {
+                if (!file || !/^image\//.test(file.type || '')) { reject(new Error('Arquivo não é imagem')); return; }
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const S = 128, side = Math.min(img.naturalWidth, img.naturalHeight);
+                        const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+                        const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+                        const ctx = cv.getContext('2d');
+                        ctx.fillStyle = '#111'; ctx.fillRect(0, 0, S, S);
+                        ctx.drawImage(img, sx, sy, side, side, 0, 0, S, S);
+                        resolve(cv.toDataURL('image/jpeg', 0.8));
+                    } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); }
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem inválida')); };
+                img.src = url;
+            });
         }
 
         function getInitials(nameOrNick) {
@@ -1986,10 +2075,11 @@
                     if(seenCloud.has(canon)){
                         const localOne = local.find(x => canonical11(x.phone||'') === canon);
                         if(localOne && String(localOne.id) !== String(c.id)){ try{ await window.CachetaFirebase?.excluirParticipante?.(c.id); }catch(e){} }
+                        else if(localOne && c.foto !== undefined && (c.foto || '') !== (localOne.foto || '')){ localOne.foto = c.foto || ''; changed = true; if(c.foto) _fotoCache[c.id] = c.foto; else delete _fotoCache[c.id]; }
                         continue;
                     }
                     seenCloud.add(canon);
-                    local.push({ id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin:false });
+                    local.push({ id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || c.nome || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', foto: c.foto || '', active: c.active !== false, isAdmin:false });
                     changed = true;
                 }
                 if(changed) savePlayers(local);
@@ -2176,7 +2266,7 @@
                     const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
                     const c = cloud.find(p => samePhone(p.telefone || p.phone, digits));
                     if(c){
-                        found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
+                        found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', foto: c.foto || '', active: c.active !== false, isAdmin: !!c.isAdmin };
                         // Salva neste aparelho para da próxima vez achar na hora
                         const _pl = loadPlayers();
                         if(!_pl.some(p => samePhone(p.phone, digits))){ _pl.push(found); savePlayers(_pl); }
@@ -2377,7 +2467,7 @@
                 try{
                     const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
                     const c = cloud.find(x => samePhone(x.telefone || x.phone, digits));
-                    if(c){ existingPlayer = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin };
+                    if(c){ existingPlayer = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', foto: c.foto || '', active: c.active !== false, isAdmin: !!c.isAdmin };
                         playersPre.push(existingPlayer); savePlayers(playersPre); }
                 }catch(e){}
             }
@@ -3078,7 +3168,12 @@
             const rooms = cleanupExpiredRooms();
             const me = state.currentUser;
 
-            document.getElementById('lobby-avatar').textContent = getInitials(me.nickname);
+            const lobbyAv = document.getElementById('lobby-avatar');
+            const myFoto = fotoDe(me.id);
+            if (myFoto) lobbyAv.innerHTML = `<img src="${myFoto}" alt="Foto de perfil" class="w-full h-full rounded-2xl object-cover">`;
+            else lobbyAv.textContent = getInitials(me.nickname);
+            lobbyAv.title = 'Trocar foto de perfil';
+            lobbyAv.style.cursor = 'pointer';
             document.getElementById('lobby-nickname').textContent = me.nickname;
             document.getElementById('lobby-fullname').textContent = me.name;
             document.getElementById('lobby-phone').textContent = me.phone;
@@ -3151,7 +3246,7 @@
                 playersBox.innerHTML = activeRoom.players.map(p => `
                     <div class="vip-subtle rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 min-w-0">
-                            <i class="fa-solid ${p.isBot ? 'fa-robot text-sky-400' : 'fa-user text-amber-400'}"></i>
+                            ${avatarHtml(p.id, p.nickname, 'w-7 h-7 text-[10px]', p.isBot)}
                             <span class="font-bold text-theme-main truncate">${escapeHtml(p.nickname)}</span>
                         </div>
                         <span class="text-[11px] text-theme-dim font-mono truncate">${p.isBot ? 'BOT' : escapeHtml(p.phone)}</span>
@@ -3962,18 +4057,90 @@
             setChatRetracted(!state.chatRetracted);
         }
 
+        /* ---------- CHAT DA MESA SINCRONIZADO (nuvem) ----------
+           Mensagens dos jogadores vão para salas/chat_<sala> e chegam em todos os aparelhos.
+           Mensagens do "Sistema" (pifou, saiu, pela boa) são geradas em cada aparelho. */
+        let _chatRemote = [], _chatPending = [], _chatUnsub = null, _chatRoomId = null, _chatSeen = new Set(), _chatPrimed = false;
+
+        function chatIsOnline() {
+            const g = state.game;
+            return Boolean(g && g.roomId && window.CachetaFirebase?.enviarChat && g.players.filter(p => !p.isBot).length >= 2);
+        }
+
+        function sendUserChat(text) {
+            const g = state.game;
+            const me = state.currentUser;
+            if (!g || !me) return;
+            if (!chatIsOnline()) { addChatMessage(me.nickname, text, false); return; }
+            const msg = {
+                id: 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+                gid: g.gid || '',
+                senderId: me.id,
+                sender: me.nickname,
+                text: String(text).slice(0, 160),
+                time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                ts: Date.now()
+            };
+            _chatSeen.add(msg.id);
+            _chatPending.push(msg);
+            renderChatMessages();
+            window.CachetaFirebase.enviarChat(g.roomId, msg).then(ok => {
+                if (!ok) {
+                    msg.failed = true;
+                    renderChatMessages();
+                    showToast('Mensagem não enviada: sem conexão com a nuvem.', 'error');
+                }
+            });
+        }
+
+        function onChatSnapshot(msgs) {
+            const list = Array.isArray(msgs) ? msgs.filter(m => m && m.id && typeof m.text === 'string') : [];
+            const g = state.game;
+            const me = state.currentUser;
+            let novas = 0;
+            list.forEach(m => {
+                if (_chatSeen.has(m.id)) return;
+                _chatSeen.add(m.id);
+                if (_chatPrimed && g && m.gid === g.gid && (!me || m.senderId !== me.id)) novas++;
+            });
+            _chatPrimed = true;
+            _chatRemote = list;
+            const ids = new Set(list.map(m => m.id));
+            _chatPending = _chatPending.filter(m => !ids.has(m.id));
+            if (novas) {
+                if (state.chatRetracted) state.unreadChatCount = (state.unreadChatCount || 0) + novas;
+                playTone(700, 0.05);
+            }
+            renderChatMessages();
+            syncRightChatVisibility();
+        }
+
+        function syncChatSubscription() {
+            const g = state.game;
+            const want = (state.currentUser && !state.currentUser.isAdmin && g && g.roomId) ? g.roomId : null;
+            if (want === _chatRoomId) return;
+            if (_chatUnsub) { try { _chatUnsub(); } catch (e) {} _chatUnsub = null; }
+            _chatRoomId = null; _chatRemote = []; _chatPending = []; _chatSeen = new Set(); _chatPrimed = false;
+            if (want && window.CachetaFirebase?.ouvirChat) {
+                _chatUnsub = window.CachetaFirebase.ouvirChat(want, onChatSnapshot);
+                _chatRoomId = want;
+            }
+        }
+
         function sendQuickChat(text) {
             if (!state.currentUser || !state.game) return;
-            addChatMessage(state.currentUser.nickname, text, false);
+            sendUserChat(text);
             playTone(620, 0.05);
         }
 
         function addChatMessage(sender, text, incrementUnreadIfRetracted = true) {
             if (!state.game) return;
+            if (!Array.isArray(state.game.chat)) state.game.chat = [];
             state.game.chat.push({
                 sender,
                 text,
-                time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                ts: Date.now()
             });
             if (incrementUnreadIfRetracted && state.chatRetracted) {
                 state.unreadChatCount = (state.unreadChatCount || 0) + 1;
@@ -3987,26 +4154,42 @@
             const input = document.getElementById('game-chat-input');
             const msg = String(input.value || '').trim();
             if (!msg || !state.currentUser) return;
-            addChatMessage(state.currentUser.nickname, msg, false);
+            sendUserChat(msg);
             input.value = '';
         }
 
         function renderChatMessages() {
             const box = document.getElementById('game-chat-messages');
-            if (!box || !state.game) return;
-            if (!state.game.chat.length) {
+            const g = state.game;
+            if (!box || !g) return;
+            const gid = g.gid || '';
+            const ids = new Set();
+            const all = [];
+            (g.chat || []).forEach(m => all.push(m));
+            _chatRemote.concat(_chatPending).forEach(m => {
+                if ((m.gid || '') !== gid || ids.has(m.id)) return;
+                ids.add(m.id); all.push(m);
+            });
+            all.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+            if (!all.length) {
                 box.innerHTML = `<div class="text-theme-dim py-3 text-center">Sem mensagens na mesa ainda.</div>`;
                 return;
             }
-            box.innerHTML = state.game.chat.map(m =>
-                `<div class="vip-subtle rounded-xl px-3 py-2 text-theme-main">
+            const meId = state.currentUser && state.currentUser.id;
+            box.innerHTML = all.slice(-200).map(m => {
+                const isSys = m.sender === 'Sistema' && !m.senderId;
+                const mine = m.senderId && m.senderId === meId;
+                return `<div class="vip-subtle rounded-xl px-3 py-2 text-theme-main ${mine ? 'border border-amber-400/30' : ''} ${m.failed ? 'opacity-60' : ''}">
                     <div class="flex items-center justify-between gap-2 text-[10px] text-theme-dim mb-0.5">
-                        <strong class="text-amber-400 text-xs">${escapeHtml(m.sender)}</strong>
-                        <span class="font-mono">${escapeHtml(m.time)}</span>
+                        <span class="flex items-center gap-1.5 min-w-0">
+                            ${isSys ? '<i class="fa-solid fa-circle-info text-sky-400"></i>' : avatarHtml(m.senderId, m.sender, 'w-5 h-5 text-[8px]')}
+                            <strong class="${isSys ? 'text-sky-400' : 'text-amber-400'} text-xs truncate">${escapeHtml(m.sender)}</strong>
+                        </span>
+                        <span class="font-mono">${m.failed ? '<span class="text-rose-400">não enviada</span> ' : ''}${escapeHtml(m.time)}</span>
                     </div>
                     <div class="break-words">${escapeHtml(m.text)}</div>
-                </div>`
-            ).join('');
+                </div>`;
+            }).join('');
             box.scrollTop = box.scrollHeight;
         }
 
@@ -4045,9 +4228,15 @@
             `;
         }
 
+        // "Pela boa": ainda no jogo, mas a próxima derrota (-2 pts) tira da partida.
+        function isPelaBoa(p) {
+            return Boolean(p && !p.left && !p.isEliminated && p.points > 0 && p.points <= 2);
+        }
+
         function renderGame() {
             const g = state.game;
             if (!g) return;
+            try { if (g.players.some(p => !p.isBot && !fotoDe(p.id) && !(state.currentUser && p.id === state.currentUser.id))) atualizarFotosDaNuvem(); } catch (e) {}
 
             document.getElementById('game-room-badge').textContent = g.code;
             document.getElementById('game-round-badge').textContent = `Rodada #${g.roundNumber}`;
@@ -4078,17 +4267,19 @@
             oppGrid.innerHTML = opponents.map(p => {
                 const isTurn = turnPlayer && turnPlayer.id === p.id && !p.surrendered && p.points > 0;
                 const isOut = p.points <= 0;
+                const pelaBoa = isPelaBoa(p);
                 const statusBadge = p.left
                     ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-500/25 text-slate-300 text-[10px] font-black uppercase">Saiu</span>'
-                    : (isOut ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-rose-500/25 text-rose-400 text-[10px] font-black uppercase">Pifado</span>' : '');
+                    : (isOut ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-rose-500/25 text-rose-400 text-[10px] font-black uppercase">Pifado</span>'
+                        : (pelaBoa ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-orange-500 text-slate-950 text-[10px] font-black uppercase animate-pulse">Pela boa</span>' : ''));
                 return `
-                    <div class="vip-card rounded-2xl p-3 ${isTurn ? 'ring-2 ring-amber-400' : ''} ${isOut ? 'opacity-60' : ''}">
+                    <div class="vip-card rounded-2xl p-3 ${isTurn ? 'ring-2 ring-amber-400' : (pelaBoa ? 'ring-2 ring-orange-500/80' : '')} ${isOut ? 'opacity-60' : ''}">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}${statusBadge}</span>
+                            <span class="flex items-center gap-1.5 min-w-0">${avatarHtml(p.id, p.nickname, 'w-7 h-7 text-[10px]', p.isBot)}<span class="font-extrabold text-xs sm:text-sm text-theme-main truncate">${escapeHtml(p.nickname)}${statusBadge}</span></span>
                             <span class="font-black text-xs sm:text-sm ${p.points > 0 ? 'text-emerald-400' : 'text-rose-400'}">${p.points} pts</span>
                         </div>
                         <div class="text-[11px] text-theme-muted mt-1">
-                            ${p.left ? 'Saiu da mesa' : (isOut ? 'Pifado — fora da partida' : (p.surrendered ? 'Desistiu (-1 pt)' : `${getPlayerAllCards(p).length} cartas`))}
+                            ${p.left ? 'Saiu da mesa' : (isOut ? 'Pifado — fora da partida' : (p.surrendered ? 'Desistiu (-1 pt)' : `${getPlayerAllCards(p).length} cartas${pelaBoa ? ' • <strong class="text-orange-400">PELA BOA</strong>' : ''}`))}
                         </div>
                     </div>
                 `;
@@ -4104,7 +4295,9 @@
                 }
                 const pifados = g.players.filter(x => x.points <= 0 && !x.left);
                 const saiu = g.players.filter(x => x.left);
+                const pelaBoaList = g.players.filter(x => isPelaBoa(x));
                 const parts = [];
+                if (pelaBoaList.length) parts.push(`<span class="text-orange-400 font-black"><i class="fa-solid fa-triangle-exclamation"></i> Pela boa:</span> ${pelaBoaList.map(x => `<strong>${escapeHtml(x.nickname)}</strong> (${x.points} pt${x.points > 1 ? 's' : ''})` + (human && x.id === human.id ? ' (você)' : '')).join(', ')}`);
                 if (pifados.length) parts.push(`<span class="text-rose-400 font-black"><i class="fa-solid fa-skull-crossbones"></i> Pifados:</span> ${pifados.map(x => escapeHtml(x.nickname) + (human && x.id === human.id ? ' (você)' : '')).join(', ')}`);
                 if (saiu.length) parts.push(`<span class="text-slate-300 font-black"><i class="fa-solid fa-door-open"></i> Saíram:</span> ${saiu.map(x => escapeHtml(x.nickname)).join(', ')}`);
                 bar.className = parts.length ? 'vip-card rounded-2xl px-3 py-2 mb-2 text-xs text-theme-main flex flex-wrap gap-x-4 gap-y-1' : 'hidden';
@@ -4122,6 +4315,20 @@
                         playTone(220, 0.2);
                     }
                     if (x.left) window._pifSeen.add(x.id);
+                });
+
+                // Avisa todos quando alguém entra "pela boa" (próxima derrota tira da partida)
+                if (window._boaSeenGid !== g.gid) { window._boaSeenGid = g.gid; window._boaSeen = new Set(g.players.filter(isPelaBoa).map(x => x.id)); }
+                g.players.forEach(x => {
+                    if (isPelaBoa(x) && !window._boaSeen.has(x.id)) {
+                        window._boaSeen.add(x.id);
+                        const mine = human && x.id === human.id;
+                        const msg = mine ? `Você está PELA BOA (${x.points} pt${x.points > 1 ? 's' : ''})! Se perder a próxima, pifa.` : `${x.nickname} está PELA BOA (${x.points} pt${x.points > 1 ? 's' : ''})!`;
+                        showToast(msg, mine ? 'error' : 'info');
+                        addChatMessage('Sistema', msg, true);
+                        playTone(330, 0.15);
+                    }
+                    if (!isPelaBoa(x)) window._boaSeen.delete(x.id);
                 });
             } catch (e) { console.warn('Barra de pifados falhou', e); }
 
@@ -4148,7 +4355,14 @@
 
             if (human) {
                 document.getElementById('player-hand-title').textContent = `${human.nickname} — Sua Mão (${getPlayerAllCards(human).length} cartas)`;
-                document.getElementById('player-points-badge').textContent = `${human.points} pts`;
+                const ppb = document.getElementById('player-points-badge');
+                if (isPelaBoa(human)) {
+                    ppb.innerHTML = `${human.points} pts • <span class="font-black">PELA BOA</span>`;
+                    ppb.className = 'px-2.5 py-0.5 rounded-full bg-orange-500 text-slate-950 text-xs font-extrabold animate-pulse';
+                } else {
+                    ppb.textContent = `${human.points} pts`;
+                    ppb.className = 'px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-extrabold';
+                }
 
                 for (let s = 0; s < 4; s++) {
                     const cards = human.slots[s] || [];
@@ -4344,6 +4558,7 @@
                         _syncRoomId = want;
                     }
                 }
+                syncChatSubscription();
                 if (uid && !_inviteConsumed && !state.game && !document.getElementById('view-lobby')?.classList.contains('hidden')) {
                     const sala = (new URLSearchParams(window.location.search).get('sala') || '').trim().toUpperCase();
                     _inviteConsumed = true;
@@ -4477,7 +4692,7 @@
                     try{
                         const cloud = await window.CachetaFirebase?.lerParticipantes?.() || [];
                         const c = cloud.find(x => samePhone(x.telefone || x.phone, digits));
-                        if(c){ found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', active: c.active !== false, isAdmin: !!c.isAdmin }; }
+                        if(c){ found = { id: c.id, phone: c.telefone || c.phone, name: c.nome || c.name || '', nickname: c.apelido || c.nickname || '', email: c.email || '', senhaHash: c.senhaHash || '', pixKey: c.pixKey || '', dataNascimento: c.dataNascimento || '', foto: c.foto || '', active: c.active !== false, isAdmin: !!c.isAdmin }; }
                     }catch(e){}
                 }
                 if(!found){ showToast('Nenhum cadastro com este celular.', 'error'); return; }
@@ -4499,12 +4714,23 @@
                 document.getElementById('profile-email').value = u.email || '';
                 document.getElementById('profile-birth').value = u.dataNascimento || '';
                 document.getElementById('profile-pix').value = u.pixKey || '';
+                _profileFotoDraft = fotoValida(u.foto) ? u.foto : '';
+                renderProfilePhotoPreview();
                 document.getElementById('profile-current-password').value = '';
                 document.getElementById('profile-new-password').value = '';
                 document.getElementById('profile-new-password-confirm').value = '';
                 document.getElementById('modal-profile')?.classList.remove('hidden');
             });
             document.getElementById('btn-profile-cancel')?.addEventListener('click', () => closeModal('modal-profile'));
+            document.getElementById('profile-photo-input')?.addEventListener('change', async (e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!file) return;
+                try { _profileFotoDraft = await reduzirFoto(file); renderProfilePhotoPreview(); }
+                catch (err) { showToast('Não foi possível usar essa imagem. Tente outra foto.', 'error'); }
+            });
+            document.getElementById('btn-profile-photo-remove')?.addEventListener('click', () => { _profileFotoDraft = ''; renderProfilePhotoPreview(); });
+            document.getElementById('lobby-avatar')?.addEventListener('click', () => document.getElementById('btn-edit-profile')?.click());
             document.getElementById('btn-profile-save')?.addEventListener('click', async () => {
                 const u = state.currentUser;
                 if(!u) return;
@@ -4527,7 +4753,9 @@
                     if(np !== npc){ showToast('A confirmação da nova senha não confere.', 'error'); return; }
                     newHash = await hashSenha(np);
                 }
-                const updated = { ...u, name, nickname: resolveNickname(name, nickname), email, dataNascimento: birth, pixKey: pix, senhaHash: newHash };
+                const foto = (_profileFotoDraft !== undefined) ? (_profileFotoDraft || '') : (u.foto || '');
+                const updated = { ...u, name, nickname: resolveNickname(name, nickname), email, dataNascimento: birth, pixKey: pix, senhaHash: newHash, foto };
+                if (foto) _fotoCache[u.id] = foto; else delete _fotoCache[u.id];
                 savePlayers(loadPlayers().map(x => x.id === u.id || samePhone(x.phone, u.phone) ? updated : x));
                 try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(updated); }catch(e){}
                 state.currentUser = updated;
