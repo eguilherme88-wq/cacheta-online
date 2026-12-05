@@ -4228,9 +4228,56 @@
             `;
         }
 
-        // "Pela boa": ainda no jogo, mas a próxima derrota (-2 pts) tira da partida.
+        // "PELA BOA": falta UMA carta para o jogador bater (2 jogos prontos + 1 par que fecha com uma carta).
+        // Calculado com as cartas reais da mão, do mesmo jeito em todos os aparelhos.
+        const _boaCache = new Map();
+        let _boaCandidatos = null;
+        function boaCandidatos() {
+            if (!_boaCandidatos) {
+                _boaCandidatos = [];
+                SUITS.forEach(suit => RANKS.forEach(r => _boaCandidatos.push({ id: 'x_' + suit + r.value, suit, rank: r.value, label: r.label, color: getSuitColor(suit) })));
+            }
+            return _boaCandidatos;
+        }
+        function maoPelaBoa(p, g) {
+            if (!p || !g || p.left || p.surrendered || !(p.points > 0)) return false;
+            const cards = getPlayerAllCards(p);
+            if (cards.length !== 9 && cards.length !== 10) return false;
+            const key = (g.gid || '') + '|' + (g.wildcardMode || '') + '|' + (g.viraCard ? g.viraCard.rank + g.viraCard.color : '') + '|' + cards.map(c => c.id).sort().join(',');
+            if (_boaCache.has(key)) return _boaCache.get(key);
+            const cand = boaCandidatos();
+            const pairOk = (a, b) => cand.some(x => isValidThreeCardMeld([a, b, x], g));
+            const n = cards.length;
+            let res = false;
+            // Escolhe 8 cartas (tira 1 ou 2) e tenta: jogo + jogo + par que fecha com 1 carta.
+            const tryEight = (eight) => {
+                for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+                    const rest = eight.filter((_, k) => k !== i && k !== j);
+                    const f = rest[0];
+                    for (let a = 1; a < 6; a++) for (let b = a + 1; b < 6; b++) {
+                        const m1 = [f, rest[a], rest[b]];
+                        if (!isValidThreeCardMeld(m1, g)) continue;
+                        const m2 = rest.filter((_, k) => k !== 0 && k !== a && k !== b);
+                        if (!isValidThreeCardMeld(m2, g)) continue;
+                        if (pairOk(eight[i], eight[j])) return true;
+                    }
+                }
+                return false;
+            };
+            outer:
+            for (let r1 = 0; r1 < n; r1++) {
+                for (let r2 = (n === 10 ? r1 + 1 : n); r2 <= (n === 10 ? n - 1 : n); r2++) {
+                    const eight = cards.filter((_, k) => k !== r1 && k !== r2);
+                    if (eight.length !== 8) continue;
+                    if (tryEight(eight)) { res = true; break outer; }
+                }
+            }
+            if (_boaCache.size > 300) _boaCache.clear();
+            _boaCache.set(key, res);
+            return res;
+        }
         function isPelaBoa(p) {
-            return Boolean(p && !p.left && !p.isEliminated && p.points > 0 && p.points <= 2);
+            return maoPelaBoa(p, state.game);
         }
 
         function renderGame() {
@@ -4297,7 +4344,7 @@
                 const saiu = g.players.filter(x => x.left);
                 const pelaBoaList = g.players.filter(x => isPelaBoa(x));
                 const parts = [];
-                if (pelaBoaList.length) parts.push(`<span class="text-orange-400 font-black"><i class="fa-solid fa-triangle-exclamation"></i> Pela boa:</span> ${pelaBoaList.map(x => `<strong>${escapeHtml(x.nickname)}</strong> (${x.points} pt${x.points > 1 ? 's' : ''})` + (human && x.id === human.id ? ' (você)' : '')).join(', ')}`);
+                if (pelaBoaList.length) parts.push(`<span class="text-orange-400 font-black"><i class="fa-solid fa-triangle-exclamation"></i> Pela boa:</span> ${pelaBoaList.map(x => `<strong>${escapeHtml(x.nickname)}</strong>` + (human && x.id === human.id ? ' (você)' : '')).join(', ')} <span class="text-theme-dim">— falta 1 carta para bater</span>`);
                 if (pifados.length) parts.push(`<span class="text-rose-400 font-black"><i class="fa-solid fa-skull-crossbones"></i> Pifados:</span> ${pifados.map(x => escapeHtml(x.nickname) + (human && x.id === human.id ? ' (você)' : '')).join(', ')}`);
                 if (saiu.length) parts.push(`<span class="text-slate-300 font-black"><i class="fa-solid fa-door-open"></i> Saíram:</span> ${saiu.map(x => escapeHtml(x.nickname)).join(', ')}`);
                 bar.className = parts.length ? 'vip-card rounded-2xl px-3 py-2 mb-2 text-xs text-theme-main flex flex-wrap gap-x-4 gap-y-1' : 'hidden';
@@ -4318,17 +4365,18 @@
                 });
 
                 // Avisa todos quando alguém entra "pela boa" (próxima derrota tira da partida)
-                if (window._boaSeenGid !== g.gid) { window._boaSeenGid = g.gid; window._boaSeen = new Set(g.players.filter(isPelaBoa).map(x => x.id)); }
+                // Um aviso por jogador por rodada; a barra e as etiquetas ficam sempre visíveis.
+                const boaKey = (g.gid || '') + '#' + (g.roundNumber || 0);
+                if (window._boaSeenKey !== boaKey) { window._boaSeenKey = boaKey; window._boaSeen = new Set(); }
                 g.players.forEach(x => {
                     if (isPelaBoa(x) && !window._boaSeen.has(x.id)) {
                         window._boaSeen.add(x.id);
                         const mine = human && x.id === human.id;
-                        const msg = mine ? `Você está PELA BOA (${x.points} pt${x.points > 1 ? 's' : ''})! Se perder a próxima, pifa.` : `${x.nickname} está PELA BOA (${x.points} pt${x.points > 1 ? 's' : ''})!`;
-                        showToast(msg, mine ? 'error' : 'info');
+                        const msg = mine ? 'Você está PELA BOA! Falta 1 carta para bater — todos da mesa foram avisados.' : `${x.nickname} está PELA BOA! Falta 1 carta para bater.`;
+                        showToast(msg, mine ? 'success' : 'info');
                         addChatMessage('Sistema', msg, true);
                         playTone(330, 0.15);
                     }
-                    if (!isPelaBoa(x)) window._boaSeen.delete(x.id);
                 });
             } catch (e) { console.warn('Barra de pifados falhou', e); }
 
@@ -4357,7 +4405,7 @@
                 document.getElementById('player-hand-title').textContent = `${human.nickname} — Sua Mão (${getPlayerAllCards(human).length} cartas)`;
                 const ppb = document.getElementById('player-points-badge');
                 if (isPelaBoa(human)) {
-                    ppb.innerHTML = `${human.points} pts • <span class="font-black">PELA BOA</span>`;
+                    ppb.innerHTML = `${human.points} pts • <span class="font-black">PELA BOA</span> <span class="font-semibold">(todos sabem)</span>`;
                     ppb.className = 'px-2.5 py-0.5 rounded-full bg-orange-500 text-slate-950 text-xs font-extrabold animate-pulse';
                 } else {
                     ppb.textContent = `${human.points} pts`;
