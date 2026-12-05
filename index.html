@@ -344,7 +344,7 @@
     </header>
 
     <!-- TOAST / ALERT BANNER -->
-    <div id="toast-banner" class="hidden fixed top-20 right-4 z-50 max-w-sm w-full px-4 py-3 rounded-2xl vip-card border-l-4 border-l-amber-400 flex items-start gap-3">
+    <div id="toast-banner" style="z-index:9999" class="hidden fixed top-20 right-4 z-50 max-w-sm w-full px-4 py-3 rounded-2xl vip-card border-l-4 border-l-amber-400 flex items-start gap-3">
         <i id="toast-icon" class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
         <div id="toast-text" class="text-xs sm:text-sm font-semibold text-theme-main flex-1"></div>
         <button id="btn-toast-close" type="button" class="text-theme-dim hover:text-theme-main text-xs action-btn">
@@ -2097,7 +2097,18 @@
             }catch(e){ return false; }
         }
         function savePlayers(players) {
-            localStorage.setItem(KEYS.PLAYERS, JSON.stringify(players));
+            try {
+                localStorage.setItem(KEYS.PLAYERS, JSON.stringify(players));
+            } catch (e) {
+                // Memória do navegador cheia: guarda sem as fotos dos outros (elas continuam na nuvem/cache).
+                const meId = state.currentUser && state.currentUser.id;
+                const slim = players.map(p => (p && p.foto && p.id !== meId) ? { ...p, foto: undefined } : p);
+                try { localStorage.setItem(KEYS.PLAYERS, JSON.stringify(slim)); }
+                catch (e2) {
+                    try { localStorage.setItem(KEYS.PLAYERS, JSON.stringify(players.map(p => p && p.foto ? { ...p, foto: undefined } : p))); }
+                    catch (e3) { console.warn('Nao salvou jogadores localmente:', e3); }
+                }
+            }
         }
 
         function ensureDefaultAdminExists() {
@@ -4962,8 +4973,9 @@
             }
             document.getElementById('lobby-avatar')?.addEventListener('click', () => document.getElementById('btn-edit-profile')?.click());
             document.getElementById('btn-profile-save')?.addEventListener('click', async () => {
+              try {
                 const u = state.currentUser;
-                if(!u) return;
+                if(!u){ closeModal('modal-profile'); showToast('Entre de novo para salvar seus dados.', 'error'); return; }
                 const name = document.getElementById('profile-name').value.trim();
                 const nickname = document.getElementById('profile-nickname').value.trim();
                 const email = (document.getElementById('profile-email').value || '').trim().toLowerCase();
@@ -4990,8 +5002,12 @@
                 try{ if(window.CachetaFirebase) window.CachetaFirebase.salvarParticipante(updated); }catch(e){}
                 state.currentUser = updated;
                 closeModal('modal-profile');
-                renderLobby();
+                try { renderLobby(); } catch (e) { console.warn(e); }
                 showToast('Seus dados foram atualizados.', 'success');
+              } catch (err) {
+                console.warn('Falha ao salvar Meus dados:', err);
+                showToast('Não foi possível salvar: ' + (err && err.message ? err.message : 'erro desconhecido'), 'error');
+              }
             });
 
             // Auth view
