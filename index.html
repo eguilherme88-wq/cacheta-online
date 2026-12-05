@@ -3487,7 +3487,8 @@
                 if (p.isBot && !p.surrendered) {
                     const hand = getPlayerAllCards(p);
                     const wildCount = hand.filter(c => isWildcard(c, g)).length;
-                    if (wildCount === 0 && Math.random() < 0.14) {
+                    const an = botAnalyze(hand, g, botVisibleCounts(g, hand));
+                    if (wildCount === 0 && an.meldCount === 0 && an.score < 120 && p.points > 2 && Math.random() < 0.5) {
                         p.surrendered = true;
                         p.points = Math.max(0, p.points - 1);
                         addChatMessage('Sistema', `${p.nickname} desistiu no início da rodada (-1 pt).`, true);
@@ -3525,6 +3526,7 @@
             if(state.game) state.game._force = true;
             checkSingleRemainingPlayerOrAdvance();
             renderGame();
+            if (state.game && !state.game.roundEnded) scheduleBotTurnIfNeeded();
         }
 
         function humanKeepInitialHand() {
@@ -3831,55 +3833,185 @@
             renderGame();
         }
 
+        /* ---------- INTELIGÊNCIA DOS ROBÔS ----------
+           Os robôs procuram trincas/sequências, guardam pares que fecham com mais cartas,
+           pegam do lixo quando a carta ajuda, nunca jogam coringa fora e batem assim que podem. */
+        function botVisibleCounts(g, cards) {
+            const vis = {};
+            const add = c => { if (c) { const k = c.suit + c.rank; vis[k] = (vis[k] || 0) + 1; } };
+            (cards || []).forEach(add);
+            (g.discard || []).forEach(add);
+            add(g.viraCard);
+            return vis;
+        }
+        function botPairOuts(a, b, g, vis) {
+            let n = 0;
+            for (const x of boaCandidatos()) {
+                if (isValidThreeCardMeld([a, b, x], g)) n += Math.max(0, 2 - (vis[x.suit + x.rank] || 0));
+            }
+            return n;
+        }
+        // Avalia uma mão (normalmente 9 cartas): jogos completos valem muito, pares valem pelas cartas que faltam.
+        function botAnalyze(cards, g, vis) {
+            const n = cards.length;
+            const triples = [];
+            for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+                if (isValidThreeCardMeld([cards[i], cards[j], cards[k]], g)) triples.push([i, j, k]);
+            }
+            const pairCache = {};
+            const pairVal = (i, j) => {
+                const key = i + '_' + j;
+                if (pairCache[key] === undefined) pairCache[key] = botPairOuts(cards[i], cards[j], g, vis);
+                return pairCache[key];
+            };
+            const pairsScore = (rest) => {
+                // escolhe pares disjuntos com mais "saídas" (guloso)
+                const cand = [];
+                for (let x = 0; x < rest.length; x++) for (let y = x + 1; y < rest.length; y++) {
+                    const v = pairVal(rest[x], rest[y]);
+                    if (v > 0) cand.push([v, rest[x], rest[y]]);
+                }
+                cand.sort((p, q) => q[0] - p[0]);
+                const used = new Set(); let sc = 0, pairs = 0;
+                for (const [v, x, y] of cand) {
+                    if (used.has(x) || used.has(y)) continue;
+                    used.add(x); used.add(y); sc += v; pairs++;
+                    if (pairs >= 3) break;
+                }
+                return sc;
+            };
+            let best = { score: -1, melds: [], rest: [] };
+            const rec = (start, used, melds) => {
+                const rest = [];
+                for (let i = 0; i < n; i++) if (!used.has(i)) rest.push(i);
+                const wildsLeft = rest.filter(i => isWildcard(cards[i], g)).length;
+                const sc = melds.length * 1000 + pairsScore(rest) * 10 + wildsLeft * 60;
+                if (sc > best.score) best = { score: sc, melds: melds.map(m => m.slice()), rest };
+                if (melds.length >= 3) return;
+                for (let t = start; t < triples.length; t++) {
+                    const tr = triples[t];
+                    if (used.has(tr[0]) || used.has(tr[1]) || used.has(tr[2])) continue;
+                    tr.forEach(i => used.add(i));
+                    melds.push(tr);
+                    rec(t + 1, used, melds);
+                    melds.pop();
+                    tr.forEach(i => used.delete(i));
+                }
+            };
+            rec(0, new Set(), []);
+            return {
+                score: best.score,
+                meldCount: best.melds.length,
+                melds: best.melds.map(m => m.map(i => cards[i])),
+                rest: best.rest.map(i => cards[i])
+            };
+        }
+        // Com 10 cartas: qual descartar para ficar com a melhor mão de 9.
+        function botBestDiscard(cards, g) {
+            const vis = botVisibleCounts(g, cards);
+            const allWild = cards.every(c => isWildcard(c, g));
+            let best = null;
+            cards.forEach((c, idx) => {
+                if (!allWild && isWildcard(c, g)) return;
+                const rest = cards.filter((_, k) => k !== idx);
+                const an = botAnalyze(rest, g, vis);
+                const sc = an.score + c.rank * 0.01; // empate: joga fora a carta mais alta
+                if (!best || sc > best.sc) best = { sc, card: c, idx, an };
+            });
+            return best;
+        }
+        function botArrange(active, an, extra) {
+            const slots = [[], [], [], []];
+            an.melds.forEach((m, i) => { slots[i] = m.slice(); });
+            const rest = an.rest.slice();
+            for (let i = 0; i < 3; i++) while (slots[i].length < 3 && rest.length) slots[i].push(rest.shift());
+            slots[3] = rest.concat(extra ? [extra] : []);
+            active.slots = slots;
+        }
+
         function botTakeTurn(active, g){
             g.firstPlayMade = true;
-            if (g.deck.length === 0) reshuffleDiscardIntoDeck(g);
-            const drawn = g.deck.pop();
-            if (drawn) insertCardIntoPlayerSlots(active, drawn);
-            const allCards = getPlayerAllCards(active);
-            if (allCards.length >= 9) {
-                const candidate = allCards.slice(0, 9);
-                const s0 = candidate.slice(0, 3);
-                const s1 = candidate.slice(3, 6);
-                const s2 = candidate.slice(6, 9);
-                if (isValidThreeCardMeld(s0, g) && isValidThreeCardMeld(s1, g) && isValidThreeCardMeld(s2, g)) {
-                    active.slots = [s0, s1, s2, allCards.slice(9)];
-                    finishRoundWithWinner(active);
-                    return 'bater';
+            let hand = getPlayerAllCards(active);
+            // Já está batido (ex.: mão inicial pronta)?
+            if (hand.length >= 9) {
+                const an0 = botAnalyze(hand, g, botVisibleCounts(g, hand));
+                if (an0.meldCount === 3) { botArrange(active, an0); finishRoundWithWinner(active); return 'bater'; }
+            }
+            // Compra: lixo se ajudar de verdade, senão monte
+            const top = g.discard[g.discard.length - 1] || null;
+            let tookDiscard = false;
+            if (top) {
+                const vis = botVisibleCounts(g, hand);
+                const now = botAnalyze(hand, g, vis);
+                const withTop = botBestDiscard(hand.concat([top]), g);
+                const takesWild = isWildcard(top, g);
+                if (takesWild || (withTop && withTop.card !== top && (withTop.an.meldCount > now.meldCount || withTop.an.score >= now.score + 40))) {
+                    g.discard.pop();
+                    hand = hand.concat([top]);
+                    tookDiscard = true;
                 }
             }
-            const handNow = getPlayerAllCards(active);
-            handNow.sort((a, b) => {
-                const wa = isWildcard(a, g) ? 1 : 0;
-                const wb = isWildcard(b, g) ? 1 : 0;
-                if (wa !== wb) return wa - wb;
-                return b.rank - a.rank;
-            });
-            const toDiscard = handNow.shift();
-            if (toDiscard) g.discard.push(toDiscard);
-            active.slots = [[], [], [], []];
-            handNow.forEach(c => insertCardIntoPlayerSlots(active, c));
+            if (!tookDiscard) {
+                if (g.deck.length === 0) reshuffleDiscardIntoDeck(g);
+                const drawn = g.deck.pop();
+                if (drawn) hand = hand.concat([drawn]);
+            }
+            // Descarta a pior carta e bate se fechar os 3 jogos
+            const choice = botBestDiscard(hand, g);
+            if (!choice) { active.slots = [hand.slice(0, 3), hand.slice(3, 6), hand.slice(6, 9), hand.slice(9)]; return 'descartou'; }
+            if (choice.an.meldCount === 3) {
+                botArrange(active, choice.an, choice.card); // bate com a sobra
+                finishRoundWithWinner(active);
+                return 'bater';
+            }
+            g.discard.push(choice.card);
+            botArrange(active, choice.an);
             return 'descartou';
         }
+
+        function soloHumanOutOfRound(g) {
+            const humans = g.players.filter(p => !p.isBot && !p.left);
+            if (humans.length !== 1) return false;
+            const h = humans[0];
+            return Boolean(h.surrendered || h.points <= 0);
+        }
+
         function scheduleBotTurnIfNeeded() {
             const g = state.game;
             if (!g || g.roundEnded) return;
-            // Robôs SEM pausa: jogam todos em sequência na hora, até voltar a vez do jogador real
+            // Robôs SEM pausa. Se o jogador real desistiu/pifou, os robôs terminam a rodada na hora.
+            const fast = soloHumanOutOfRound(g);
+            const limit = fast ? 4000 : 200;
             let guard = 0;
-            while (guard++ < 200) {
-                if (!state.game || state.game !== g || g.roundEnded) return;
+            while (guard++ < limit) {
+                if (!state.game || state.game !== g || g.roundEnded) break;
                 const current = g.players[g.turnIndex];
-                if (!current || !current.isBot || current.surrendered || current.points <= 0) return;
+                if (!current || !current.isBot || current.surrendered || current.points <= 0) break;
                 const res = botTakeTurn(current, g);
-                if (res === 'bater') return;
-                // Passa a vez (mesma regra de advanceTurnAndRender, sem recursão)
+                if (res === 'bater') break;
                 const alive = g.players.filter(p => !p.surrendered && p.points > 0);
-                if (alive.length <= 1) { if (alive.length === 1) finishRoundWithWinner(alive[0]); return; }
+                if (alive.length <= 1) { if (alive.length === 1) finishRoundWithWinner(alive[0]); break; }
                 let nextIdx = (g.turnIndex + 1) % g.players.length;
                 let gg = 0;
                 while ((g.players[nextIdx].surrendered || g.players[nextIdx].points <= 0) && gg < g.players.length + 2) { nextIdx = (nextIdx + 1) % g.players.length; gg++; }
                 g.turnIndex = nextIdx;
                 g.turnPhase = 'draw';
+            }
+            if (state.game !== g) return;
+            if (fast && !g.roundEnded) {
+                // Segurança: rodada sem fim entre robôs -> vence o robô com a mão mais perto de bater
+                const alive = g.players.filter(p => !p.surrendered && p.points > 0);
+                if (alive.length) {
+                    const best = alive.map(p => ({ p, sc: botAnalyze(getPlayerAllCards(p), g, {}).score })).sort((x, y) => y.sc - x.sc)[0].p;
+                    finishRoundWithWinner(best);
+                }
+            }
+            // Jogador real pifado (fora da partida): as rodadas entre os robôs seguem sozinhas até o campeão.
+            if (fast && g.roundEnded) {
+                const h = g.players.find(p => !p.isBot && !p.left);
+                if (h && h.points <= 0) {
+                    setTimeout(() => { if (state.game === g && g.roundEnded) continueToNextRound(); }, 900);
+                }
             }
             renderGame();
         }
@@ -4369,7 +4501,7 @@
                 const boaKey = (g.gid || '') + '#' + (g.roundNumber || 0);
                 if (window._boaSeenKey !== boaKey) { window._boaSeenKey = boaKey; window._boaSeen = new Set(); }
                 g.players.forEach(x => {
-                    if (isPelaBoa(x) && !window._boaSeen.has(x.id)) {
+                    if (!g.roundEnded && isPelaBoa(x) && !window._boaSeen.has(x.id)) {
                         window._boaSeen.add(x.id);
                         const mine = human && x.id === human.id;
                         const msg = mine ? 'Você está PELA BOA! Falta 1 carta para bater — todos da mesa foram avisados.' : `${x.nickname} está PELA BOA! Falta 1 carta para bater.`;
