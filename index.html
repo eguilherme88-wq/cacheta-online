@@ -615,6 +615,16 @@
                         <span>Instalar App</span>
                     </button>
 
+                    <label class="flex items-center gap-2 px-3 py-2 rounded-xl vip-subtle text-xs sm:text-sm font-bold text-theme-main" title="Dificuldade dos robôs (vale para a Partida Rápida e para robôs nas salas)">
+                        <i class="fa-solid fa-robot text-sky-400"></i>
+                        <span class="hidden sm:inline">Robôs:</span>
+                        <select id="bot-level-select" class="field-control rounded-lg px-2 py-1 text-xs sm:text-sm font-bold">
+                            <option value="facil">Fácil</option>
+                            <option value="medio">Médio</option>
+                            <option value="dificil">Difícil</option>
+                        </select>
+                    </label>
+
                     <button id="btn-quick-solo" type="button"
                         class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs sm:text-sm font-black shadow action-btn flex items-center gap-2">
                         <i class="fa-solid fa-bolt"></i>
@@ -3368,6 +3378,7 @@
             ];
 
             state.game = {
+                botLevel: getBotLevelSetting(),
                 roomId: null,
                 code: 'RAPIDA',
                 startPoints: 10,
@@ -3420,6 +3431,7 @@
             }));
 
             state.game = {
+                botLevel: getBotLevelSetting(),
                 gid: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                 hostId: room.hostId,
                 v: 0,
@@ -3488,7 +3500,10 @@
                     const hand = getPlayerAllCards(p);
                     const wildCount = hand.filter(c => isWildcard(c, g)).length;
                     const an = botAnalyze(hand, g, botVisibleCounts(g, hand));
-                    if (wildCount === 0 && an.meldCount === 0 && an.score < 120 && p.points > 2 && Math.random() < 0.5) {
+                    const lvlS = botLevel(g);
+                    const desiste = lvlS === 'facil' ? (wildCount === 0 && Math.random() < 0.14)
+                        : (wildCount === 0 && an.meldCount === 0 && an.score < 120 && p.points > 2 && Math.random() < 0.5);
+                    if (desiste) {
                         p.surrendered = true;
                         p.points = Math.max(0, p.points - 1);
                         addChatMessage('Sistema', `${p.nickname} desistiu no início da rodada (-1 pt).`, true);
@@ -3833,6 +3848,15 @@
             renderGame();
         }
 
+        /* ---------- DIFICULDADE DOS ROBÔS ---------- */
+        const BOT_LEVEL_KEY = 'cacheta_vip_bot_level';
+        const BOT_LEVEL_NAMES = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil' };
+        function getBotLevelSetting() {
+            try { const v = localStorage.getItem(BOT_LEVEL_KEY); if (BOT_LEVEL_NAMES[v]) return v; } catch (e) {}
+            return 'dificil';
+        }
+        function botLevel(g) { return (g && BOT_LEVEL_NAMES[g.botLevel]) ? g.botLevel : getBotLevelSetting(); }
+
         /* ---------- INTELIGÊNCIA DOS ROBÔS ----------
            Os robôs procuram trincas/sequências, guardam pares que fecham com mais cartas,
            pegam do lixo quando a carta ajuda, nunca jogam coringa fora e batem assim que podem. */
@@ -3945,7 +3969,13 @@
                 const now = botAnalyze(hand, g, vis);
                 const withTop = botBestDiscard(hand.concat([top]), g);
                 const takesWild = isWildcard(top, g);
-                if (takesWild || (withTop && withTop.card !== top && (withTop.an.meldCount > now.meldCount || withTop.an.score >= now.score + 40))) {
+                const lvl = botLevel(g);
+                const improvesMeld = withTop && withTop.card !== top && withTop.an.meldCount > now.meldCount;
+                const improves = withTop && withTop.card !== top && withTop.an.score >= now.score + 40;
+                const wants = lvl === 'dificil' ? (takesWild || improvesMeld || improves)
+                    : lvl === 'medio' ? ((takesWild || improvesMeld) && Math.random() < 0.7)
+                    : false; // fácil: sempre compra do monte
+                if (wants) {
                     g.discard.pop();
                     hand = hand.concat([top]);
                     tookDiscard = true;
@@ -3957,7 +3987,18 @@
                 if (drawn) hand = hand.concat([drawn]);
             }
             // Descarta a pior carta e bate se fechar os 3 jogos
-            const choice = botBestDiscard(hand, g);
+            let choice = botBestDiscard(hand, g);
+            const lvlD = botLevel(g);
+            const erra = choice && choice.an.meldCount < 3 && (lvlD === 'facil' ? Math.random() < 0.55 : (lvlD === 'medio' ? Math.random() < 0.2 : false));
+            if (erra) {
+                // descuido: joga fora uma carta qualquer (nunca coringa)
+                const opts = hand.map((c, i) => i).filter(i => !isWildcard(hand[i], g));
+                if (opts.length) {
+                    const idx = opts[Math.floor(Math.random() * opts.length)];
+                    const rest = hand.filter((_, k) => k !== idx);
+                    choice = { card: hand[idx], idx, an: botAnalyze(rest, g, botVisibleCounts(g, rest)) };
+                }
+            }
             if (!choice) { active.slots = [hand.slice(0, 3), hand.slice(3, 6), hand.slice(6, 9), hand.slice(9)]; return 'descartou'; }
             if (choice.an.meldCount === 3) {
                 botArrange(active, choice.an, choice.card); // bate com a sobra
@@ -4418,7 +4459,8 @@
             try { if (g.players.some(p => !p.isBot && !fotoDe(p.id) && !(state.currentUser && p.id === state.currentUser.id))) atualizarFotosDaNuvem(); } catch (e) {}
 
             document.getElementById('game-room-badge').textContent = g.code;
-            document.getElementById('game-round-badge').textContent = `Rodada #${g.roundNumber}`;
+            const hasBots = g.players.some(p => p.isBot);
+            document.getElementById('game-round-badge').textContent = `Rodada #${g.roundNumber}` + (hasBots ? ` • Robôs: ${BOT_LEVEL_NAMES[botLevel(g)]}` : '');
 
             const betBadge = document.getElementById('game-bet-badge');
             const pixInfoEl = document.getElementById('game-pix-info');
@@ -4910,6 +4952,14 @@
                 catch (err) { showToast('Não foi possível usar essa imagem. Tente outra foto.', 'error'); }
             });
             document.getElementById('btn-profile-photo-remove')?.addEventListener('click', () => { _profileFotoDraft = ''; renderProfilePhotoPreview(); });
+            const botSel = document.getElementById('bot-level-select');
+            if (botSel) {
+                botSel.value = getBotLevelSetting();
+                botSel.addEventListener('change', () => {
+                    try { localStorage.setItem(BOT_LEVEL_KEY, botSel.value); } catch (e) {}
+                    showToast(`Robôs no nível ${BOT_LEVEL_NAMES[botSel.value]}.`, 'success');
+                });
+            }
             document.getElementById('lobby-avatar')?.addEventListener('click', () => document.getElementById('btn-edit-profile')?.click());
             document.getElementById('btn-profile-save')?.addEventListener('click', async () => {
                 const u = state.currentUser;
